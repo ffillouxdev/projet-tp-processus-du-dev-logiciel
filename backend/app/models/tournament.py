@@ -19,6 +19,7 @@ class Tournament(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(150), index=True, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    game: Mapped[str | None] = mapped_column(String(100), nullable=True)
     status: Mapped[str] = mapped_column(
         String(20),
         default="draft",

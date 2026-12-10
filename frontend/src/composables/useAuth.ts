@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { $fetch, type FetchOptions } from 'ofetch'
+import { $fetch, type FetchOptions, type MappedResponseType, type ResponseType } from 'ofetch'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 const AUTH_STORAGE_KEY = 'tournament-auth'
@@ -34,6 +34,30 @@ export interface UserMembership {
     id: number
     name: string
   }
+}
+
+export interface UserProfileStats {
+  matches_played: number
+  wins: number
+  win_rate: number
+  tournaments_won: number
+}
+
+export interface UserProfileTournamentSummary {
+  id: number
+  name: string
+  status: string
+  association_name: string
+  start_date: string | null
+  end_date: string | null
+  winner_id: number | null
+}
+
+export interface UserProfileResponse {
+  user: User
+  stats: UserProfileStats
+  participated_tournaments: UserProfileTournamentSummary[]
+  organized_tournaments: UserProfileTournamentSummary[]
 }
 
 export interface RegisterRequest {
@@ -176,10 +200,10 @@ async function logout(): Promise<MessageResponse | undefined> {
   }
 }
 
-async function fetchWithAuth<T>(
+async function fetchWithAuth<T, R extends ResponseType = 'json'>(
   url: string,
-  options?: FetchOptions<'json'>,
-): Promise<T> {
+  options?: FetchOptions<R>,
+): Promise<MappedResponseType<R, T>> {
   const token = tokens.value?.access_token
   if (!token) {
     throw new Error('Vous devez être connecté.')
@@ -191,7 +215,7 @@ async function fetchWithAuth<T>(
   }
 
   try {
-    return await api<T>(url, {
+    return await api<T, R>(url, {
       ...options,
       headers,
     })
@@ -205,7 +229,7 @@ async function fetchWithAuth<T>(
     if (is401 && tokens.value?.refresh_token) {
       try {
         const nextTokens = await refreshToken()
-        return await api<T>(url, {
+        return await api<T, R>(url, {
           ...options,
           headers: {
             ...(options?.headers as Record<string, string>),
@@ -238,6 +262,10 @@ async function fetchMyMemberships(): Promise<UserMembership[]> {
   }
 }
 
+async function fetchMyProfile(): Promise<UserProfileResponse> {
+  return fetchWithAuth<UserProfileResponse>('/auth/me/profile')
+}
+
 export function useAuth() {
   return {
     user,
@@ -250,5 +278,6 @@ export function useAuth() {
     logout,
     fetchWithAuth,
     fetchMyMemberships,
+    fetchMyProfile,
   }
 }

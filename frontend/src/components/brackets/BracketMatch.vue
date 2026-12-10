@@ -9,9 +9,11 @@ export interface BracketPlayer {
 const props = withDefaults(
   defineProps<{
     players: readonly [BracketPlayer, BracketPlayer]
+    status?: string
     interactive?: boolean
   }>(),
   {
+    status: 'pending',
     interactive: false,
   },
 )
@@ -42,6 +44,17 @@ function handleClick(): void {
     @keydown.enter="handleClick"
     @keydown.space.prevent="handleClick"
   >
+    <div
+      v-if="status === 'disputed' || status === 'awaiting_confirmation'"
+      :class="[
+        'px-3 py-1 text-[10px] font-bold uppercase tracking-wider',
+        status === 'disputed'
+          ? 'bg-red-100 text-red-800'
+          : 'bg-amber-100 text-amber-800',
+      ]"
+    >
+      {{ status === 'disputed' ? '⚠️ Litige' : '⏳ À confirmer' }}
+    </div>
     <div class="divide-y divide-dialog-border">
       <div
         v-for="player in players"

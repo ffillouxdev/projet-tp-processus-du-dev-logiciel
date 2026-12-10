@@ -1,27 +1,89 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { TournamentList } from '@/components/tournaments'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { TournamentFilters, TournamentList } from '@/components/tournaments'
 import { UIButton } from '@/components/ui'
-import { useAuth, useToast, useTournaments, type Tournament } from '@/composables'
+import {
+  useAuth,
+  useToast,
+  useTournaments,
+  type Tournament,
+  type TournamentStatus,
+  type UserMembership,
+} from '@/composables'
 
-const { isAuthenticated, user, logout } = useAuth()
+const SEARCH_DEBOUNCE_MS = 300
+
+const { isAuthenticated, user, logout, fetchMyMemberships } = useAuth()
 const { success: toastSuccess } = useToast()
 const { fetchVisibleTournaments } = useTournaments()
 const tournaments = ref<Tournament[]>([])
+const memberships = ref<UserMembership[]>([])
 const loadError = ref('')
+const search = ref('')
+const statusFilter = ref<TournamentStatus | null>(null)
 
-if (isAuthenticated.value) {
+const hasActiveFilters = computed(() => Boolean(search.value.trim() || statusFilter.value))
+const emptyMessage = computed(() =>
+  hasActiveFilters.value
+    ? 'Aucun tournoi ne correspond à vos critères de recherche.'
+    : 'Aucun tournoi pour le moment. Revenez bientôt !',
+)
+
+// Only the latest request may update the list, so a slow response never overwrites a newer one.
+let lastRequestId = 0
+
+async function loadTournaments(): Promise<void> {
+  const requestId = ++lastRequestId
   try {
-    tournaments.value = await fetchVisibleTournaments()
+    const result = await fetchVisibleTournaments({
+      search: search.value,
+      status: statusFilter.value,
+    })
+    if (requestId !== lastRequestId) return
+    tournaments.value = result
+    loadError.value = ''
   } catch (error) {
+    if (requestId !== lastRequestId) return
     loadError.value =
-      error instanceof Error ? error.message : 'Impossible de charger vos tournois.'
+      error instanceof Error ? error.message : 'Impossible de charger les tournois.'
   }
 }
 
+const canCreateTournament = computed(() => {
+  if (!user.value) return false
+  if (user.value.is_superuser) return true
+  return memberships.value.some((m) =>
+    ['admin', 'organizer'].includes(m.role?.name?.toLowerCase() ?? ''),
+  )
+})
+
+if (isAuthenticated.value) {
+  memberships.value = await fetchMyMemberships()
+}
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(search, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(loadTournaments, SEARCH_DEBOUNCE_MS)
+})
+watch(statusFilter, () => {
+  clearTimeout(searchTimer)
+  void loadTournaments()
+})
+watch(isAuthenticated, () => void loadTournaments())
+
+onBeforeUnmount(() => clearTimeout(searchTimer))
+
+function resetFilters(): void {
+  search.value = ''
+  statusFilter.value = null
+}
+
+await loadTournaments()
+
 async function handleLogout(): Promise<void> {
   await logout()
-  tournaments.value = []
   toastSuccess('Vous avez été déconnecté avec succès.')
 }
 </script>
@@ -36,9 +98,22 @@ async function handleLogout(): Promise<void> {
         </RouterLink>
         <div class="flex items-center gap-3">
           <template v-if="isAuthenticated">
+            <RouterLink
+              v-if="user?.is_superuser"
+              to="/associations"
+              class="text-sm font-semibold text-primary hover:underline"
+            >
+              Associations
+            </RouterLink>
             <span class="hidden text-sm font-medium text-slate-600 sm:inline">
               {{ user?.full_name || user?.username }}
             </span>
+            <RouterLink
+              to="/profile"
+              class="inline-flex items-center rounded-lg border border-dialog-border bg-dialog-bg px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-secondary/20 sm:text-sm"
+            >
+              Mon profil ({{ user?.full_name || user?.username }})
+            </RouterLink>
             <UIButton variant="ghost" class="text-xs sm:text-sm" @click="handleLogout">
               Se déconnecter
             </UIButton>
@@ -72,11 +147,18 @@ async function handleLogout(): Promise<void> {
 
         <div class="mt-6 flex flex-wrap gap-3">
           <RouterLink
-            v-if="user?.is_superuser"
+            v-if="canCreateTournament"
             to="/tournaments/create"
             class="inline-flex items-center rounded-lg bg-white px-5 py-3 text-sm font-bold text-blue-700 shadow-sm transition-colors hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-600"
           >
             Créer un tournoi
+          </RouterLink>
+          <RouterLink
+            v-if="user?.is_superuser"
+            to="/associations"
+            class="inline-flex items-center rounded-lg border border-white/40 bg-white/10 px-5 py-3 text-sm font-bold text-white backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-600"
+          >
+            Gérer les associations
           </RouterLink>
           <template v-if="!isAuthenticated">
             <RouterLink
@@ -96,40 +178,20 @@ async function handleLogout(): Promise<void> {
       </div>
 
       <!-- Tournaments Section -->
-      <section class="mt-8" aria-labelledby="my-tournaments-title">
-        <h2 id="my-tournaments-title" class="mb-4 text-2xl font-black text-slate-900">
-          Mes tournois
+      <section class="mt-8" aria-labelledby="tournaments-title">
+        <h2 id="tournaments-title" class="mb-4 text-2xl font-black text-slate-900">
+          Tournois
         </h2>
 
+        <TournamentFilters v-model:search="search" v-model:status="statusFilter" />
+
         <div
-          v-if="!isAuthenticated"
-          class="rounded-xl border border-dialog-border bg-dialog-bg p-8 text-center"
-        >
-          <p class="text-sm font-medium text-dialog-muted">
-            Connectez-vous pour consulter vos tournois et vos inscriptions.
-          </p>
-          <div class="mt-4 flex justify-center gap-3">
-            <RouterLink
-              to="/login"
-              class="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary-hover"
-            >
-              Se connecter
-            </RouterLink>
-            <RouterLink
-              to="/register"
-              class="inline-flex items-center rounded-lg border border-dialog-border bg-dialog-bg px-4 py-2 text-sm font-bold text-slate-700 shadow-sm transition-colors hover:bg-secondary/20"
-            >
-              Créer un compte
-            </RouterLink>
-          </div>
-        </div>
-        <div
-          v-else-if="loadError"
+          v-if="loadError"
           role="alert"
           class="rounded-xl border border-red-200 bg-red-50 p-6 text-center dark:border-red-900/50 dark:bg-red-950/20"
         >
           <p class="text-sm font-semibold text-danger">{{ loadError }}</p>
-          <div class="mt-4">
+          <div v-if="isAuthenticated" class="mt-4">
             <RouterLink
               to="/login"
               class="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary-hover"
@@ -138,7 +200,13 @@ async function handleLogout(): Promise<void> {
             </RouterLink>
           </div>
         </div>
-        <TournamentList v-else :tournaments="tournaments" />
+        <TournamentList v-else :tournaments="tournaments" :empty-message="emptyMessage">
+          <template v-if="hasActiveFilters" #empty-actions>
+            <UIButton variant="secondary" class="mt-4" @click="resetFilters">
+              Réinitialiser les filtres
+            </UIButton>
+          </template>
+        </TournamentList>
       </section>
     </div>
   </main>

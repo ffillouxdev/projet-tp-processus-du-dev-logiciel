@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 
 def test_register_success(client: TestClient) -> None:
@@ -263,3 +264,82 @@ def test_change_password_flow(client: TestClient) -> None:
         json={"identifier": "chpassuser", "password": "NewPassword123!"},
     )
     assert login_new.status_code == 200
+
+
+def test_get_user_full_profile_stats_and_history(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    from sqlalchemy import select
+
+    from app.models.association import Association
+    from app.models.participant import TournamentParticipant
+    from app.models.tournament import Tournament
+    from app.models.user import User
+    from app.seed import load_demo_data
+
+    load_demo_data(db_session)
+
+    # Alice is organizer of Avignon Chess Club
+    alice = db_session.scalar(select(User).where(User.username == "alice"))
+    bob = db_session.scalar(select(User).where(User.username == "bob"))
+    chess_club = db_session.scalar(
+        select(Association).where(Association.name == "Avignon Chess Club")
+    )
+    assert alice is not None and bob is not None and chess_club is not None
+
+    alice_login = client.post(
+        "/auth/login",
+        json={"identifier": "alice", "password": "Demo1234!"},
+    )
+    assert alice_login.status_code == 200
+    alice_token = alice_login.json()["tokens"]["access_token"]
+    alice_headers = {"Authorization": f"Bearer {alice_token}"}
+
+    # Create an open tournament, register alice and bob, start it, and finish it with alice winning
+    tournament = Tournament(
+        name="Tournoi Profil Stats",
+        association_id=chess_club.id,
+        status="open",
+    )
+    db_session.add(tournament)
+    db_session.flush()
+    db_session.add(TournamentParticipant(tournament_id=tournament.id, user_id=alice.id))
+    db_session.add(TournamentParticipant(tournament_id=tournament.id, user_id=bob.id))
+    db_session.commit()
+
+    start_res = client.post(f"/tournaments/{tournament.id}/start", headers=alice_headers)
+    assert start_res.status_code == 200
+    match_id = start_res.json()["bracket"][0]["id"]
+    p1_id = start_res.json()["bracket"][0]["players"][0]["id"]
+
+    # Score the match so alice wins
+    s1, s2 = (3, 1) if p1_id == alice.id else (1, 3)
+    bob_login = client.post("/auth/login", json={"identifier": "bob", "password": "Demo1234!"})
+    bob_headers = {"Authorization": f"Bearer {bob_login.json()['tokens']['access_token']}"}
+
+    client.patch(
+        f"/tournaments/{tournament.id}/matches/{match_id}/score",
+        json={"score_player1": s1, "score_player2": s2},
+        headers=alice_headers,
+    )
+    client.patch(
+        f"/tournaments/{tournament.id}/matches/{match_id}/score",
+        json={"score_player1": s1, "score_player2": s2},
+        headers=bob_headers,
+    )
+
+    profile_res = client.get("/auth/me/profile", headers=alice_headers)
+    assert profile_res.status_code == 200
+    data = profile_res.json()
+
+    assert data["user"]["username"] == "alice"
+    assert data["stats"]["matches_played"] == 1
+    assert data["stats"]["wins"] == 1
+    assert data["stats"]["win_rate"] == 100.0
+    assert data["stats"]["tournaments_won"] == 1
+
+    participated_ids = {t["id"] for t in data["participated_tournaments"]}
+    organized_ids = {t["id"] for t in data["organized_tournaments"]}
+    assert tournament.id in participated_ids
+    assert tournament.id in organized_ids
