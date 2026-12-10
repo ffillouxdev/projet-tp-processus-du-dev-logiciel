@@ -18,8 +18,24 @@ async function handleLogin(data: LoginFormData): Promise<void> {
     toastSuccess('Connexion réussie !')
     await router.push('/')
   } catch (error) {
+    const detail =
+      typeof error === 'object' &&
+      error !== null &&
+      'data' in error &&
+      typeof error.data === 'object' &&
+      error.data !== null &&
+      'detail' in error.data &&
+      typeof error.data.detail === 'string'
+        ? error.data.detail
+        : null
+
     loginError.value =
-      error instanceof Error ? error.message : 'Une erreur est survenue lors de la connexion.'
+      detail === 'Incorrect username or password'
+        ? 'Identifiant ou mot de passe incorrect.'
+        : detail ||
+          (error instanceof Error
+            ? error.message
+            : 'Une erreur est survenue lors de la connexion.')
     toastError(loginError.value)
   }
 }
