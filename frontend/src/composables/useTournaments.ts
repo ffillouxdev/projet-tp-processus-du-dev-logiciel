@@ -149,11 +149,19 @@ export function useTournaments() {
   }
 
   async function fetchTournament(id: number): Promise<TournamentDetail> {
-    return fetchWithAuth<TournamentDetail>(`/tournaments/${id}`)
+    if (isAuthenticated.value) {
+      return fetchWithAuth<TournamentDetail>(`/tournaments/${id}`)
+    }
+    return $fetch<TournamentDetail>(`/tournaments/${id}`, { baseURL: API_BASE_URL })
   }
 
   async function fetchTournamentBracket(id: number): Promise<TournamentBracketMatch[]> {
-    return fetchWithAuth<TournamentBracketMatch[]>(`/tournaments/${id}/bracket`)
+    if (isAuthenticated.value) {
+      return fetchWithAuth<TournamentBracketMatch[]>(`/tournaments/${id}/bracket`)
+    }
+    return $fetch<TournamentBracketMatch[]>(`/tournaments/${id}/bracket`, {
+      baseURL: API_BASE_URL,
+    })
   }
 
   async function joinTournament(id: number): Promise<TournamentParticipant> {
