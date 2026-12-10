@@ -1,6 +1,14 @@
 export { useToast } from './useToast'
 export type { ToastItem, ToastType } from './useToast'
 export { useAuth } from './useAuth'
+export { getAssociationErrorMessage, useAssociations } from './useAssociations'
+export type {
+  Association,
+  AssociationDetail,
+  AssociationInput,
+  AssociationMember,
+  AssociationRole,
+} from './useAssociations'
 export type {
   AuthResponse,
   LoginRequest,
