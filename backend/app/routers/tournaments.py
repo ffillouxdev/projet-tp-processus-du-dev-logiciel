@@ -29,6 +29,7 @@ from app.models.participant import TournamentParticipant
 from app.models.role import Role
 from app.models.tournament import Tournament
 from app.models.user import User
+from app.schemas.export import ExportFormat, TournamentExport
 from app.schemas.match import (
     BracketMatchResponse,
     BracketPlayerResponse,
@@ -48,6 +49,11 @@ from app.schemas.tournament import (
     TournamentUpdate,
 )
 from app.services.bracket import generate_single_elimination_bracket
+from app.services.export import (
+    build_tournament_export,
+    export_filename,
+    render_tournament_csv,
+)
 from app.services.websocket import tournament_connection_manager
 
 router = APIRouter()
@@ -520,6 +526,72 @@ def get_tournament_bracket(
 
     matches = db.scalars(stmt).all()
     return [_serialize_match_to_bracket_match(m) for m in matches]
+
+
+@router.get(
+    "/{tournament_id}/export",
+    summary="Export the results of a finished tournament",
+    description=(
+        "Downloads the full recap of a finished tournament: metadata (name, game, "
+        "association, dates, winner), participants and every match with its players and "
+        "final scores. `format=json` (default) returns a JSON document, `format=csv` a CSV "
+        "file with one row per match. Restricted to platform administrators and "
+        "admins/organizers of the organizing association. "
+        "Returns 404 if the tournament does not exist and 409 if it is not finished yet."
+    ),
+    responses={
+        200: {
+            "description": "The export file, sent as an attachment",
+            "content": {
+                "application/json": {"schema": TournamentExport.model_json_schema()},
+                "text/csv": {"schema": {"type": "string"}},
+            },
+        },
+        409: {"description": "The tournament is not finished yet"},
+    },
+)
+def export_tournament(
+    tournament: Annotated[Tournament, Depends(require_tournament_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    export_format: Annotated[
+        ExportFormat,
+        Query(alias="format", description="Export file format"),
+    ] = "json",
+) -> Response:
+    if tournament.status != "finished":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only finished tournaments can be exported",
+        )
+
+    stmt = (
+        select(Tournament)
+        .options(
+            selectinload(Tournament.association),
+            selectinload(Tournament.winner),
+            selectinload(Tournament.participants).selectinload(TournamentParticipant.user),
+            selectinload(Tournament.matches).selectinload(Match.player1),
+            selectinload(Tournament.matches).selectinload(Match.player2),
+            selectinload(Tournament.matches).selectinload(Match.winner),
+        )
+        .where(Tournament.id == tournament.id)
+    )
+    full_tournament = db.scalars(stmt).one()
+    export = build_tournament_export(full_tournament)
+
+    if export_format == "csv":
+        content = render_tournament_csv(export)
+        media_type = "text/csv; charset=utf-8"
+    else:
+        content = export.model_dump_json(indent=2)
+        media_type = "application/json"
+
+    filename = export_filename(full_tournament, export_format)
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 async def _broadcast_tournament_bracket_update(db: Session, tournament: Tournament) -> None:
