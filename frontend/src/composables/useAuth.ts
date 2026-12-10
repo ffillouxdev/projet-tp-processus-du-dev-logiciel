@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { $fetch, type FetchOptions } from 'ofetch'
+import { $fetch, type FetchOptions, type MappedResponseType, type ResponseType } from 'ofetch'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 const AUTH_STORAGE_KEY = 'tournament-auth'
@@ -200,10 +200,10 @@ async function logout(): Promise<MessageResponse | undefined> {
   }
 }
 
-async function fetchWithAuth<T>(
+async function fetchWithAuth<T, R extends ResponseType = 'json'>(
   url: string,
-  options?: FetchOptions<'json'>,
-): Promise<T> {
+  options?: FetchOptions<R>,
+): Promise<MappedResponseType<R, T>> {
   const token = tokens.value?.access_token
   if (!token) {
     throw new Error('Vous devez être connecté.')
@@ -215,7 +215,7 @@ async function fetchWithAuth<T>(
   }
 
   try {
-    return await api<T>(url, {
+    return await api<T, R>(url, {
       ...options,
       headers,
     })
@@ -229,7 +229,7 @@ async function fetchWithAuth<T>(
     if (is401 && tokens.value?.refresh_token) {
       try {
         const nextTokens = await refreshToken()
-        return await api<T>(url, {
+        return await api<T, R>(url, {
           ...options,
           headers: {
             ...(options?.headers as Record<string, string>),

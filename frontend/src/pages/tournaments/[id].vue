@@ -4,9 +4,12 @@ import { useRoute } from 'vue-router'
 import { TournamentBracket } from '@/components/tournaments'
 import { UIButton, UIDialog } from '@/components/ui'
 import {
+  buildExportFilename,
+  downloadBlob,
   useAuth,
   useToast,
   useTournaments,
+  type TournamentExportFormat,
   type TournamentStatus,
   type TournamentParticipant,
   type TournamentBracketMatch,
@@ -24,6 +27,7 @@ const {
   startTournament,
   reportScore,
   declareForfeit,
+  exportTournament,
   connectTournamentWebSocket,
 } = useTournaments()
 const tournamentId = Number(route.params.id)
@@ -50,6 +54,8 @@ const registrationError = ref('')
 const startError = ref('')
 const scoreError = ref('')
 const forfeitError = ref('')
+const exportingFormat = ref<TournamentExportFormat | null>(null)
+const isFinished = computed(() => tournament.value.status === 'finished')
 const isRegistered = computed(() =>
   tournament.value.participants.some((participant) => participant.user_id === user.value?.id),
 )
@@ -309,6 +315,40 @@ async function handleConfirmForfeit(): Promise<void> {
   }
 }
 
+/** Read the API error detail; with a blob response it arrives as a Blob, not as JSON. */
+async function readExportError(error: unknown): Promise<string> {
+  const data =
+    typeof error === 'object' && error !== null && 'data' in error ? error.data : undefined
+  try {
+    const parsed: unknown = data instanceof Blob ? JSON.parse(await data.text()) : data
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'detail' in parsed &&
+      typeof parsed.detail === 'string'
+    ) {
+      return parsed.detail
+    }
+  } catch {
+    // Not a JSON error body: fall back to the generic message below.
+  }
+  return error instanceof Error ? error.message : "Impossible d'exporter les résultats."
+}
+
+async function handleExport(format: TournamentExportFormat): Promise<void> {
+  if (!isFinished.value || exportingFormat.value) return
+  exportingFormat.value = format
+  try {
+    const file = await exportTournament(tournamentId, format)
+    downloadBlob(file, buildExportFilename(tournament.value, format))
+    toastSuccess(`Résultats exportés en ${format.toUpperCase()}.`)
+  } catch (error) {
+    toastError(await readExportError(error))
+  } finally {
+    exportingFormat.value = null
+  }
+}
+
 const statusContent: Record<TournamentStatus, { label: string; color: string }> = {
   draft: { label: 'Bientôt disponible', color: 'bg-amber-100 text-amber-800' },
   open: { label: 'Inscriptions ouvertes', color: 'bg-emerald-100 text-emerald-800' },
@@ -365,6 +405,29 @@ function formatDate(date: string | null): string | null {
           <UIButton variant="primary" @click="isStartDialogOpen = true">
             Lancer le tournoi
           </UIButton>
+        </div>
+        <div v-if="isOrganizer" class="mt-6">
+          <div class="flex flex-wrap gap-3" role="group" aria-label="Exporter les résultats">
+            <UIButton
+              variant="secondary"
+              :disabled="!isFinished || exportingFormat !== null"
+              :loading="exportingFormat === 'json'"
+              @click="handleExport('json')"
+            >
+              Exporter en JSON
+            </UIButton>
+            <UIButton
+              variant="secondary"
+              :disabled="!isFinished || exportingFormat !== null"
+              :loading="exportingFormat === 'csv'"
+              @click="handleExport('csv')"
+            >
+              Exporter en CSV
+            </UIButton>
+          </div>
+          <p v-if="!isFinished" class="mt-2 text-sm text-blue-100">
+            L'export des résultats sera disponible une fois le tournoi terminé.
+          </p>
         </div>
       </header>
 
