@@ -21,6 +21,36 @@ export function buildTournamentQuery(filters: TournamentFilters = {}): Record<st
 
 const publicApi = $fetch.create({ baseURL: API_BASE_URL })
 
+export type TournamentExportFormat = 'json' | 'csv'
+
+/** ASCII file name matching the API one, e.g. `tournoi-12-blitz-d-automne.csv`. */
+export function buildExportFilename(
+  tournament: Pick<Tournament, 'id' | 'name'>,
+  format: TournamentExportFormat,
+): string {
+  const slug = tournament.name
+    .normalize('NFKD')
+    // Drop accents and any other non-printable-ASCII character, like the API does.
+    .replace(/[^ -~]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  const stem = slug ? `tournoi-${tournament.id}-${slug}` : `tournoi-${tournament.id}`
+  return `${stem}.${format}`
+}
+
+/** Trigger the browser download of a file built in memory. */
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
 export interface Tournament {
   id: number
   name: string
@@ -218,6 +248,13 @@ export function useTournaments() {
     return fetchWithAuth<AssociationSummary[]>('/associations')
   }
 
+  async function exportTournament(id: number, format: TournamentExportFormat): Promise<Blob> {
+    return fetchWithAuth<Blob, 'blob'>(`/tournaments/${id}/export`, {
+      query: { format },
+      responseType: 'blob',
+    })
+  }
+
   async function createTournament(input: TournamentCreateInput): Promise<Tournament> {
     return fetchWithAuth<Tournament>('/tournaments', {
       method: 'POST',
@@ -231,6 +268,7 @@ export function useTournaments() {
     fetchTournamentBracket,
     fetchAssociations,
     createTournament,
+    exportTournament,
     joinTournament,
     leaveTournament,
     startTournament,
