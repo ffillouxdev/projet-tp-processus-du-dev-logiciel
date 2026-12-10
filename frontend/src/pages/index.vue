@@ -8,14 +8,16 @@ import {
   useTournaments,
   type Tournament,
   type TournamentStatus,
+  type UserMembership,
 } from '@/composables'
 
 const SEARCH_DEBOUNCE_MS = 300
 
-const { isAuthenticated, user, logout } = useAuth()
+const { isAuthenticated, user, logout, fetchMyMemberships } = useAuth()
 const { success: toastSuccess } = useToast()
 const { fetchVisibleTournaments } = useTournaments()
 const tournaments = ref<Tournament[]>([])
+const memberships = ref<UserMembership[]>([])
 const loadError = ref('')
 const search = ref('')
 const statusFilter = ref<TournamentStatus | null>(null)
@@ -45,6 +47,18 @@ async function loadTournaments(): Promise<void> {
     loadError.value =
       error instanceof Error ? error.message : 'Impossible de charger les tournois.'
   }
+}
+
+const canCreateTournament = computed(() => {
+  if (!user.value) return false
+  if (user.value.is_superuser) return true
+  return memberships.value.some((m) =>
+    ['admin', 'organizer'].includes(m.role?.name?.toLowerCase() ?? ''),
+  )
+})
+
+if (isAuthenticated.value) {
+  memberships.value = await fetchMyMemberships()
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -133,7 +147,7 @@ async function handleLogout(): Promise<void> {
 
         <div class="mt-6 flex flex-wrap gap-3">
           <RouterLink
-            v-if="user?.is_superuser"
+            v-if="canCreateTournament"
             to="/tournaments/create"
             class="inline-flex items-center rounded-lg bg-white px-5 py-3 text-sm font-bold text-blue-700 shadow-sm transition-colors hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-600"
           >
