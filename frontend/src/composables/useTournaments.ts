@@ -1,3 +1,4 @@
+import { $fetch } from 'ofetch'
 import { useAuth } from './useAuth'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
@@ -118,10 +119,13 @@ export function connectTournamentWebSocket(
 }
 
 export function useTournaments() {
-  const { fetchWithAuth } = useAuth()
+  const { fetchWithAuth, isAuthenticated } = useAuth()
 
   async function fetchVisibleTournaments(): Promise<Tournament[]> {
-    return fetchWithAuth<Tournament[]>('/tournaments')
+    if (isAuthenticated.value) {
+      return fetchWithAuth<Tournament[]>('/tournaments')
+    }
+    return $fetch<Tournament[]>('/tournaments', { baseURL: API_BASE_URL })
   }
 
   async function fetchTournament(id: number): Promise<TournamentDetail> {

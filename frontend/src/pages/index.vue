@@ -10,18 +10,16 @@ const { fetchVisibleTournaments } = useTournaments()
 const tournaments = ref<Tournament[]>([])
 const loadError = ref('')
 
-if (isAuthenticated.value) {
-  try {
-    tournaments.value = await fetchVisibleTournaments()
-  } catch (error) {
-    loadError.value =
-      error instanceof Error ? error.message : 'Impossible de charger vos tournois.'
-  }
+try {
+  tournaments.value = await fetchVisibleTournaments()
+} catch (error) {
+  loadError.value =
+    error instanceof Error ? error.message : 'Impossible de charger les tournois.'
 }
 
 async function handleLogout(): Promise<void> {
   await logout()
-  tournaments.value = []
+  tournaments.value = await fetchVisibleTournaments().catch(() => [])
   toastSuccess('Vous avez été déconnecté avec succès.')
 }
 </script>
@@ -98,38 +96,16 @@ async function handleLogout(): Promise<void> {
       <!-- Tournaments Section -->
       <section class="mt-8" aria-labelledby="my-tournaments-title">
         <h2 id="my-tournaments-title" class="mb-4 text-2xl font-black text-slate-900">
-          Mes tournois
+          {{ isAuthenticated ? 'Mes tournois' : 'Tournois publics' }}
         </h2>
 
         <div
-          v-if="!isAuthenticated"
-          class="rounded-xl border border-dialog-border bg-dialog-bg p-8 text-center"
-        >
-          <p class="text-sm font-medium text-dialog-muted">
-            Connectez-vous pour consulter vos tournois et vos inscriptions.
-          </p>
-          <div class="mt-4 flex justify-center gap-3">
-            <RouterLink
-              to="/login"
-              class="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary-hover"
-            >
-              Se connecter
-            </RouterLink>
-            <RouterLink
-              to="/register"
-              class="inline-flex items-center rounded-lg border border-dialog-border bg-dialog-bg px-4 py-2 text-sm font-bold text-slate-700 shadow-sm transition-colors hover:bg-secondary/20"
-            >
-              Créer un compte
-            </RouterLink>
-          </div>
-        </div>
-        <div
-          v-else-if="loadError"
+          v-if="loadError"
           role="alert"
           class="rounded-xl border border-red-200 bg-red-50 p-6 text-center dark:border-red-900/50 dark:bg-red-950/20"
         >
           <p class="text-sm font-semibold text-danger">{{ loadError }}</p>
-          <div class="mt-4">
+          <div v-if="isAuthenticated" class="mt-4">
             <RouterLink
               to="/login"
               class="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary-hover"
