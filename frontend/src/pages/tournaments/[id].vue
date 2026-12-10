@@ -85,7 +85,7 @@ const startError = ref('')
 const scoreError = ref('')
 const forfeitError = ref('')
 const exportingFormat = ref<TournamentExportFormat | null>(null)
-const isFinished = computed(() => tournament.value.status === 'finished')
+const isFinished = computed(() => tournament.value?.status === 'finished')
 const isRegistered = computed(() =>
   Boolean(
     tournament.value?.participants.some((participant) => participant.user_id === user.value?.id),
@@ -93,9 +93,9 @@ const isRegistered = computed(() =>
 )
 
 const winnerName = computed(() => {
-  if (!tournament.value.winner_id) return null
+  if (!tournament.value?.winner_id) return null
   const p = tournament.value.participants.find(
-    (participant) => participant.user_id === tournament.value.winner_id,
+    (participant) => participant.user_id === tournament.value?.winner_id,
   )
   return p ? p.user.full_name || p.user.username : null
 })
@@ -437,6 +437,7 @@ async function handleExport(format: TournamentExportFormat): Promise<void> {
   if (!isFinished.value || exportingFormat.value) return
   exportingFormat.value = format
   try {
+    if (!tournament.value) return
     const file = await exportTournament(tournamentId, format)
     downloadBlob(file, buildExportFilename(tournament.value, format))
     toastSuccess(`Résultats exportés en ${format.toUpperCase()}.`)
@@ -444,7 +445,6 @@ async function handleExport(format: TournamentExportFormat): Promise<void> {
     toastError(await readExportError(error))
   } finally {
     exportingFormat.value = null
->>>>>>> origin/dev
   }
 }
 
