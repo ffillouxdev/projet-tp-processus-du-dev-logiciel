@@ -43,8 +43,10 @@ export interface TournamentBracketMatch {
   match_order: number
   players: [TournamentBracketPlayer, TournamentBracketPlayer]
   winner_id: number | null
-  status: 'winner' | 'loser' | 'pending'
+  status: 'pending' | 'awaiting_confirmation' | 'disputed' | 'completed' | 'winner' | 'loser' | string
   next_match_id: number | null
+  player1_reported_score?: [number, number] | null
+  player2_reported_score?: [number, number] | null
 }
 
 export interface TournamentStartResponse {
@@ -193,6 +195,26 @@ export function useTournaments() {
     })
   }
 
+  async function resolveDispute(
+    tournamentId: number,
+    matchId: number,
+    scorePlayer1: number,
+    scorePlayer2: number,
+    reason?: string,
+  ): Promise<{ message: string }> {
+    return fetchWithAuth<{ message: string }>(
+      `/tournaments/${tournamentId}/matches/${matchId}/resolve-dispute`,
+      {
+        method: 'POST',
+        body: {
+          score_player1: scorePlayer1,
+          score_player2: scorePlayer2,
+          reason: reason?.trim() || null,
+        },
+      },
+    )
+  }
+
   return {
     fetchVisibleTournaments,
     fetchTournament,
@@ -203,6 +225,7 @@ export function useTournaments() {
     leaveTournament,
     startTournament,
     reportScore,
+    resolveDispute,
     declareForfeit,
     connectTournamentWebSocket,
   }

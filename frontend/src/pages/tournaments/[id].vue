@@ -23,6 +23,7 @@ const {
   leaveTournament,
   startTournament,
   reportScore,
+  resolveDispute,
   declareForfeit,
   connectTournamentWebSocket,
 } = useTournaments()
@@ -43,6 +44,7 @@ const isForfeitDialogOpen = ref(false)
 const selectedMatch = ref<TournamentBracketMatch | null>(null)
 const scorePlayer1 = ref<number | ''>('')
 const scorePlayer2 = ref<number | ''>('')
+const disputeReason = ref('')
 const forfeitUserId = ref<number | null>(null)
 const isReportingScore = ref(false)
 const isForfeiting = ref(false)
@@ -179,7 +181,12 @@ async function handleStart(): Promise<void> {
 function canInteractWithMatch(match: TournamentBracketMatch): boolean {
   if (!user.value) return false
   if (tournament.value.status !== 'ongoing') return false
-  if (match.winner_id !== null || match.status !== 'pending') {
+  if (
+    match.winner_id !== null ||
+    match.status === 'completed' ||
+    match.status === 'winner' ||
+    match.status === 'loser'
+  ) {
     return false
   }
 
@@ -194,8 +201,10 @@ function canInteractWithMatch(match: TournamentBracketMatch): boolean {
     return false
   }
 
-  const isMatchParticipant = user.value.id === p1.id || user.value.id === p2.id
-  return isMatchParticipant || isOrganizer.value
+  if (isOrganizer.value) return true
+  if (match.status === 'disputed') return false
+
+  return user.value.id === p1.id || user.value.id === p2.id
 }
 
 function handleSelectMatch(match: TournamentBracketMatch): void {
@@ -205,6 +214,7 @@ function handleSelectMatch(match: TournamentBracketMatch): void {
   selectedMatch.value = match
   scorePlayer1.value = match.players[0].score ?? 0
   scorePlayer2.value = match.players[1].score ?? 0
+  disputeReason.value = ''
   scoreError.value = ''
   isScoreDialogOpen.value = true
 }
@@ -222,13 +232,24 @@ async function handleReportScore(): Promise<void> {
   scoreError.value = ''
 
   try {
-    await reportScore(
-      tournamentId,
-      selectedMatch.value.id,
-      Number(scorePlayer1.value),
-      Number(scorePlayer2.value),
-    )
-    toastSuccess('Score bien enregistré')
+    if (isOrganizer.value && selectedMatch.value.status === 'disputed') {
+      await resolveDispute(
+        tournamentId,
+        selectedMatch.value.id,
+        Number(scorePlayer1.value),
+        Number(scorePlayer2.value),
+        disputeReason.value,
+      )
+      toastSuccess('Litige arbitré et score validé !')
+    } else {
+      await reportScore(
+        tournamentId,
+        selectedMatch.value.id,
+        Number(scorePlayer1.value),
+        Number(scorePlayer2.value),
+      )
+      toastSuccess('Score bien enregistré')
+    }
     isScoreDialogOpen.value = false
     bracket.value = await fetchTournamentBracket(tournamentId)
   } catch (error) {
@@ -393,6 +414,20 @@ function formatDate(date: string | null): string | null {
         description="Renseignez le score final des deux adversaires."
       >
         <div v-if="selectedMatch" class="space-y-4">
+          <div
+            v-if="selectedMatch.status === 'disputed'"
+            class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"
+          >
+            <p class="font-bold">⚠️ Match en litige</p>
+            <p v-if="selectedMatch.player1_reported_score" class="mt-1">
+              {{ selectedMatch.players[0].name }} a déclaré :
+              <strong>{{ selectedMatch.player1_reported_score[0] }} - {{ selectedMatch.player1_reported_score[1] }}</strong>
+            </p>
+            <p v-if="selectedMatch.player2_reported_score">
+              {{ selectedMatch.players[1].name }} a déclaré :
+              <strong>{{ selectedMatch.player2_reported_score[0] }} - {{ selectedMatch.player2_reported_score[1] }}</strong>
+            </p>
+          </div>
           <div class="flex items-center justify-between gap-4 rounded-xl border border-dialog-border bg-secondary/10 p-3">
             <span class="font-bold text-gray-900 dark:text-gray-100">{{ selectedMatch.players[0].name }}</span>
             <input
@@ -411,6 +446,18 @@ function formatDate(date: string | null): string | null {
               min="0"
               class="w-20 rounded-lg border border-dialog-border bg-dialog-bg p-2 text-center text-lg font-bold"
               placeholder="0"
+            />
+          </div>
+          <div v-if="isOrganizer && selectedMatch.status === 'disputed'">
+            <label for="dispute-reason" class="block text-xs font-semibold text-slate-700">
+              Motif de l'arbitrage (optionnel)
+            </label>
+            <input
+              id="dispute-reason"
+              v-model="disputeReason"
+              type="text"
+              class="mt-1 w-full rounded-lg border border-dialog-border bg-dialog-bg p-2 text-sm"
+              placeholder="Ex: Score vérifié par l'arbitre"
             />
           </div>
           <p v-if="scoreError" role="alert" class="text-sm font-semibold text-danger">
