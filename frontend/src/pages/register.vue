@@ -23,10 +23,28 @@ async function handleRegister(data: RegisterFormData): Promise<void> {
     toastSuccess('Compte créé avec succès !')
     await router.push('/')
   } catch (error) {
-    registrationError.value =
-      error instanceof Error
-        ? error.message
-        : 'Une erreur est survenue lors de la création du compte.'
+    const detail =
+      typeof error === 'object' &&
+      error !== null &&
+      'data' in error &&
+      typeof error.data === 'object' &&
+      error.data !== null &&
+      'detail' in error.data &&
+      typeof error.data.detail === 'string'
+        ? error.data.detail
+        : null
+
+    if (detail === 'Email already registered') {
+      registrationError.value = 'Cette adresse e-mail est déjà utilisée.'
+    } else if (detail === 'Username already taken') {
+      registrationError.value = "Ce nom d'utilisateur est déjà pris."
+    } else {
+      registrationError.value =
+        detail ||
+        (error instanceof Error
+          ? error.message
+          : 'Une erreur est survenue lors de la création du compte.')
+    }
     toastError(registrationError.value)
   }
 }

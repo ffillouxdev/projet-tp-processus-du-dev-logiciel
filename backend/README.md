@@ -49,6 +49,7 @@ Gestion des tournois et filtrage serveur selon les droits de l'utilisateur :
   - **Tournois publiés (`open`, `ongoing`, `finished`)** : visibles par tous (authentifiés ou non).
   - **Tournois protégés (`draft`)** : visibles uniquement par les membres de l'association organisatrice (rôle `member`, `organizer`, `admin`…) et les administrateurs plateforme (`users.is_superuser = true`).
   - Les filtres d'accès sont appliqués côté serveur aussi bien sur la liste (y compris avec les filtres `?association_id=...` et `?status=...`) que lors d'un accès direct par identifiant (`403 Forbidden` si l'utilisateur n'a pas les droits sur un tournoi protégé, `404 Not Found` si le tournoi n'existe pas).
+  - Recherche et filtrage (`GET /tournaments`) : `?search=...` filtre, sans tenir compte de la casse, sur le nom du tournoi ou son jeu (`game`, champ optionnel renseigné à la création ou à la modification) ; il se combine avec `?status=...` (`open`, `ongoing`, `finished`). Les brouillons restent masqués aux utilisateurs non autorisés, même lorsqu'ils correspondent à la recherche.
 - **Administration des tournois (`POST /tournaments`, `PATCH /tournaments/{tournament_id}`, `DELETE /tournaments/{tournament_id}`)** :
   - Création, modification (ex. publication d'un brouillon `draft` vers `open`) et suppression réservées aux administrateurs plateforme (`is_superuser`) et aux responsables (`organizer` / `admin`) de l'association organisatrice (`401` si non authentifié, `403` sinon).
 - **Lancement du tournoi & Arbre à élimination directe (`/tournaments/{tournament_id}/start` & `/bracket`)** :
@@ -65,6 +66,11 @@ Gestion des tournois et filtrage serveur selon les droits de l'utilisateur :
   - La validation de la finale (consensus des deux joueurs ou arbitrage organisateur) passe automatiquement le tournoi au statut `finished` et enregistre son vainqueur (`tournaments.winner_id`).
   - Le vainqueur est exposé par `GET /tournaments` et `GET /associations/{association_id}/tournaments` (`winner_id`), par `GET /tournaments/{tournament_id}` (`winner` : `id`, `username`, `full_name`) et par la réponse de saisie du score (`tournament_winner_id`).
   - Repasser un tournoi `finished` à un autre statut via `PATCH /tournaments/{tournament_id}` efface son vainqueur.
+- **Export des résultats (`GET /tournaments/{tournament_id}/export?format=json|csv`)** :
+  - Télécharge le récapitulatif d'un tournoi terminé : métadonnées (nom, jeu, association, dates, vainqueur), participants et tous les matchs avec les joueurs et les scores finaux.
+  - `format=json` (par défaut) renvoie un document JSON ; `format=csv` renvoie un CSV UTF-8 (avec BOM pour Excel) contenant une ligne par match, les métadonnées étant répétées sur chaque ligne. Un exempt est noté `BYE`.
+  - Le fichier est envoyé en pièce jointe (`Content-Disposition: attachment; filename="tournoi-<id>-<nom>.<format>"`).
+  - Réservé aux administrateurs plateforme et aux `organizer`/`admin` de l'association organisatrice (`401` sans authentification, `403` sinon) ; `404` si le tournoi n'existe pas, `409 Conflict` s'il n'est pas `finished`.
 - **Alerte et gestion des litiges (`/tournaments/{tournament_id}/disputes`)** :
   - `GET /tournaments/{tournament_id}/disputes` : liste les matchs en conflit (`status == 'disputed'`) avec les scores déclarés par chaque joueur (réservé aux organisateurs et administrateurs).
   - `GET /tournaments/{tournament_id}/bracket?status=disputed` : filtre l'arbre du tournoi sur les matchs en litige.
