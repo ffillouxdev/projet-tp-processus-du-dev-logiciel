@@ -36,9 +36,12 @@ async function handleLogout(): Promise<void> {
         </RouterLink>
         <div class="flex items-center gap-3">
           <template v-if="isAuthenticated">
-            <span class="hidden text-sm font-medium text-slate-600 sm:inline">
-              {{ user?.full_name || user?.username }}
-            </span>
+            <RouterLink
+              to="/profile"
+              class="inline-flex items-center rounded-lg border border-dialog-border bg-dialog-bg px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-secondary/20 sm:text-sm"
+            >
+              Mon profil ({{ user?.full_name || user?.username }})
+            </RouterLink>
             <UIButton variant="ghost" class="text-xs sm:text-sm" @click="handleLogout">
               Se déconnecter
             </UIButton>

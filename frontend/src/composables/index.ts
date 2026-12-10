@@ -8,6 +8,9 @@ export type {
   TokenResponse,
   User,
   UserMembership,
+  UserProfileResponse,
+  UserProfileStats,
+  UserProfileTournamentSummary,
 } from './useAuth'
 export {
   useTournaments,

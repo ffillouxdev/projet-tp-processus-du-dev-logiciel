@@ -44,6 +44,9 @@ from app.schemas.user import (
     ChangePasswordRequest,
     UserBase,
     UserCreate,
+    UserProfileResponse,
+    UserProfileStats,
+    UserProfileTournamentSummary,
     UserResponse,
     UserUpdate,
 )
@@ -84,6 +87,9 @@ __all__ = [
     "UserBase",
     "UserCreate",
     "UserMembershipResponse",
+    "UserProfileResponse",
+    "UserProfileStats",
+    "UserProfileTournamentSummary",
     "UserResponse",
     "UserUpdate",
 ]
