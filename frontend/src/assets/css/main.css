@@ -158,4 +158,64 @@
       --color-dialog-muted: #94a3b8;
     }
   }
+
+  :root.dark {
+    color-scheme: dark;
+    background-color: #020617;
+    color: #f8fafc;
+
+    --color-primary: #3b82f6;
+    --color-primary-hover: #2563eb;
+    --color-primary-active: #1d4ed8;
+    --color-primary-foreground: #ffffff;
+
+    --color-secondary: #1e293b;
+    --color-secondary-hover: #334155;
+    --color-secondary-active: #475569;
+    --color-secondary-foreground: #f8fafc;
+
+    --color-ghost-hover: #1e293b;
+    --color-ghost-active: #334155;
+    --color-ghost-foreground: #f8fafc;
+
+    --color-danger: #ef4444;
+    --color-danger-hover: #dc2626;
+    --color-danger-active: #b91c1c;
+    --color-danger-foreground: #ffffff;
+
+    --color-btn-group-divider: #475569;
+
+    --color-input-bg: #1e293b;
+    --color-input-border: #334155;
+    --color-input-border-hover: #475569;
+    --color-input-focus: #3b82f6;
+    --color-input-text: #f8fafc;
+    --color-input-placeholder: #64748b;
+
+    --color-dialog-bg: #0f172a;
+    --color-dialog-border: #1e293b;
+    --color-dialog-overlay: rgba(0, 0, 0, 0.75);
+    --color-dialog-text: #f8fafc;
+    --color-dialog-muted: #94a3b8;
+  }
+
+  .dark .text-slate-900 {
+    color: #f8fafc;
+  }
+
+  .dark .text-slate-800 {
+    color: #f1f5f9;
+  }
+
+  .dark .text-slate-700 {
+    color: #e2e8f0;
+  }
+
+  .dark .text-slate-600 {
+    color: #cbd5e1;
+  }
+
+  .dark .text-slate-500 {
+    color: #94a3b8;
+  }
 }
