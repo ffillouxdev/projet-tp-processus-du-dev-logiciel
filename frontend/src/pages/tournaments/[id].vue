@@ -7,9 +7,10 @@ import {
   useAuth,
   useToast,
   useTournaments,
-  type TournamentStatus,
-  type TournamentParticipant,
   type TournamentBracketMatch,
+  type TournamentDetail,
+  type TournamentParticipant,
+  type TournamentStatus,
   type UserMembership,
 } from '@/composables'
 
@@ -27,12 +28,33 @@ const {
   connectTournamentWebSocket,
 } = useTournaments()
 const tournamentId = Number(route.params.id)
-const [tournamentResponse, bracketResponse] = await Promise.all([
-  fetchTournament(tournamentId),
-  fetchTournamentBracket(tournamentId),
-])
-const tournament = ref(tournamentResponse)
-const bracket = ref(bracketResponse)
+const tournament = ref<TournamentDetail | null>(null)
+const bracket = ref<TournamentBracketMatch[]>([])
+const loadError = ref('')
+
+if (Number.isNaN(tournamentId) || tournamentId <= 0) {
+  loadError.value = 'Identifiant de tournoi invalide.'
+} else {
+  try {
+    const [tournamentResponse, bracketResponse] = await Promise.all([
+      fetchTournament(tournamentId),
+      fetchTournamentBracket(tournamentId),
+    ])
+    tournament.value = tournamentResponse
+    bracket.value = bracketResponse
+  } catch (error) {
+    const status =
+      typeof error === 'object' && error !== null && 'status' in error ? error.status : null
+    if (status === 404) {
+      loadError.value = 'Ce tournoi est introuvable.'
+    } else if (status === 403) {
+      loadError.value = "Vous n'avez pas accès à ce tournoi."
+    } else {
+      loadError.value =
+        error instanceof Error ? error.message : 'Impossible de charger ce tournoi.'
+    }
+  }
+}
 const userMemberships = ref<UserMembership[]>([])
 const isJoining = ref(false)
 const isLeaving = ref(false)
@@ -51,11 +73,13 @@ const startError = ref('')
 const scoreError = ref('')
 const forfeitError = ref('')
 const isRegistered = computed(() =>
-  tournament.value.participants.some((participant) => participant.user_id === user.value?.id),
+  Boolean(
+    tournament.value?.participants.some((participant) => participant.user_id === user.value?.id),
+  ),
 )
 
 const isOrganizer = computed(() => {
-  if (!user.value) return false
+  if (!user.value || !tournament.value) return false
   if (user.value.is_superuser) return true
   const assocId = tournament.value.association_id ?? tournament.value.association?.id
   return userMemberships.value.some(
@@ -76,14 +100,16 @@ onMounted(async () => {
     }
   }
 
+  if (!tournament.value) return
+
   socket = connectTournamentWebSocket(tournamentId, (data) => {
     if (data.bracket) {
       bracket.value = data.bracket
     }
-    if (data.status) {
+    if (data.status && tournament.value) {
       tournament.value.status = data.status
     }
-    if (typeof data.winner_id !== 'undefined') {
+    if (typeof data.winner_id !== 'undefined' && tournament.value) {
       tournament.value.winner_id = data.winner_id
     }
   })
@@ -102,7 +128,7 @@ async function handleJoin(): Promise<void> {
 
   try {
     const participant: TournamentParticipant = await joinTournament(tournamentId)
-    tournament.value.participants.push(participant)
+    tournament.value?.participants.push(participant)
     toastSuccess('Inscription confirmée ! Vous participez à ce tournoi.')
   } catch (error) {
     const msg =
@@ -132,9 +158,11 @@ async function handleLeave(): Promise<void> {
 
   try {
     await leaveTournament(tournamentId)
-    tournament.value.participants = tournament.value.participants.filter(
-      (participant) => participant.user_id !== user.value?.id,
-    )
+    if (tournament.value) {
+      tournament.value.participants = tournament.value.participants.filter(
+        (participant) => participant.user_id !== user.value?.id,
+      )
+    }
     toastSuccess('Vous avez quitté le tournoi avec succès.')
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Impossible de quitter ce tournoi.'
@@ -151,7 +179,9 @@ async function handleStart(): Promise<void> {
 
   try {
     const response = await startTournament(tournamentId)
-    tournament.value.status = response.status
+    if (tournament.value) {
+      tournament.value.status = response.status
+    }
     bracket.value = response.bracket
     isStartDialogOpen.value = false
     toastSuccess('Tournoi lancé avec succès ! L’arbre a été généré.')
@@ -177,7 +207,7 @@ async function handleStart(): Promise<void> {
 }
 
 function canInteractWithMatch(match: TournamentBracketMatch): boolean {
-  if (!user.value) return false
+  if (!user.value || !tournament.value) return false
   if (tournament.value.status !== 'ongoing') return false
   if (match.winner_id !== null || match.status !== 'pending') {
     return false
@@ -330,6 +360,23 @@ function formatDate(date: string | null): string | null {
         Retour aux tournois
       </RouterLink>
 
+      <div
+        v-if="loadError || !tournament"
+        role="alert"
+        class="mt-6 rounded-2xl border border-red-200 bg-red-50 p-8 text-center"
+      >
+        <p class="text-base font-bold text-danger">
+          {{ loadError || 'Tournoi introuvable.' }}
+        </p>
+        <RouterLink
+          to="/"
+          class="mt-4 inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary-hover"
+        >
+          Retour à l'accueil
+        </RouterLink>
+      </div>
+
+      <template v-else>
       <header class="mt-6 rounded-3xl bg-linear-to-r from-blue-600 to-violet-600 p-8 text-white shadow-lg">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -529,6 +576,7 @@ function formatDate(date: string | null): string | null {
           </section>
         </aside>
       </div>
+      </template>
     </div>
   </main>
 </template>
