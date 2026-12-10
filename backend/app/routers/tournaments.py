@@ -10,7 +10,7 @@ from fastapi import (
     WebSocketDisconnect,
     status,
 )
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
@@ -53,6 +53,11 @@ from app.services.websocket import tournament_connection_manager
 router = APIRouter()
 
 
+def _escape_like(value: str) -> str:
+    """Escape LIKE wildcards so the search term is matched literally."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @router.post(
     "",
     response_model=TournamentResponse,
@@ -77,6 +82,7 @@ def create_tournament(
     tournament = Tournament(
         name=tournament_in.name,
         description=tournament_in.description,
+        game=tournament_in.game,
         status=tournament_in.status,
         max_participants=tournament_in.max_participants,
         start_date=tournament_in.start_date,
@@ -97,7 +103,9 @@ def create_tournament(
         "Returns all tournaments the current user is allowed to see. "
         "Published tournaments (open, ongoing, finished) are visible to everyone; "
         "draft tournaments are only visible to members of the organizing association "
-        "and platform administrators."
+        "and platform administrators. "
+        "Results can be narrowed with a case-insensitive text search on the tournament "
+        "name and game, combined with a status filter."
     ),
 )
 def list_tournaments(
@@ -110,12 +118,27 @@ def list_tournaments(
         TournamentStatus | None,
         Query(alias="status", description="Optional tournament status filter"),
     ] = None,
+    search: Annotated[
+        str | None,
+        Query(
+            max_length=150,
+            description="Optional case-insensitive search on the tournament name or game",
+        ),
+    ] = None,
 ) -> list[TournamentResponse]:
     stmt = build_visible_tournaments_stmt(current_user)
     if association_id is not None:
         stmt = stmt.where(Tournament.association_id == association_id)
     if tournament_status is not None:
         stmt = stmt.where(Tournament.status == tournament_status)
+    if search is not None and search.strip():
+        pattern = f"%{_escape_like(search.strip())}%"
+        stmt = stmt.where(
+            or_(
+                Tournament.name.ilike(pattern, escape="\\"),
+                Tournament.game.ilike(pattern, escape="\\"),
+            )
+        )
 
     stmt = stmt.order_by(Tournament.id)
     tournaments = db.scalars(stmt).all()
@@ -180,6 +203,8 @@ def update_tournament(
         tournament.name = tournament_update.name
     if "description" in tournament_update.model_fields_set:
         tournament.description = tournament_update.description
+    if "game" in tournament_update.model_fields_set:
+        tournament.game = tournament_update.game
     if tournament_update.status is not None:
         tournament.status = tournament_update.status
         if tournament.status != "finished":
