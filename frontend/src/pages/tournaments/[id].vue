@@ -54,6 +54,14 @@ const isRegistered = computed(() =>
   tournament.value.participants.some((participant) => participant.user_id === user.value?.id),
 )
 
+const winnerName = computed(() => {
+  if (!tournament.value.winner_id) return null
+  const p = tournament.value.participants.find(
+    (participant) => participant.user_id === tournament.value.winner_id,
+  )
+  return p ? p.user.full_name || p.user.username : null
+})
+
 const isOrganizer = computed(() => {
   if (!user.value) return false
   if (user.value.is_superuser) return true
@@ -345,6 +353,18 @@ function formatDate(date: string | null): string | null {
         <p v-if="tournament.description" class="mt-5 max-w-2xl text-blue-50">
           {{ tournament.description }}
         </p>
+        <div
+          v-if="tournament.status === 'finished' && winnerName"
+          class="mt-6 inline-flex items-center gap-3 rounded-2xl border border-amber-300/60 bg-amber-400/20 px-5 py-3 text-amber-50 backdrop-blur-sm"
+        >
+          <span class="text-2xl" aria-hidden="true">🏆</span>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-amber-200">
+              Vainqueur du tournoi
+            </p>
+            <p class="text-lg font-black text-white">{{ winnerName }}</p>
+          </div>
+        </div>
         <div v-if="tournament.status === 'open'" class="mt-6">
           <div v-if="!isRegistered" class="flex flex-wrap gap-3">
             <UIButton variant="secondary" :loading="isJoining" @click="handleJoin">
