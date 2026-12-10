@@ -345,7 +345,7 @@ function formatDate(date: string | null): string | null {
         <p v-if="tournament.description" class="mt-5 max-w-2xl text-blue-50">
           {{ tournament.description }}
         </p>
-        <div v-if="tournament.status === 'open'" class="mt-6">
+        <div v-if="user && tournament.status === 'open'" class="mt-6">
           <div v-if="!isRegistered" class="flex flex-wrap gap-3">
             <UIButton variant="secondary" :loading="isJoining" @click="handleJoin">
               Rejoindre le tournoi
