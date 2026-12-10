@@ -13,26 +13,26 @@ const statusContent: Record<
   draft: {
     label: 'Bientôt disponible',
     message: 'Le tournoi est en préparation.',
-    card: 'border-amber-200 bg-amber-50',
-    badge: 'bg-amber-200 text-amber-900',
+    card: 'border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-slate-900',
+    badge: 'bg-amber-200 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200',
   },
   open: {
     label: 'Inscriptions ouvertes',
     message: 'Le tournoi est prêt, rendez-vous sur la ligne de départ !',
-    card: 'border-emerald-200 bg-emerald-50',
-    badge: 'bg-emerald-200 text-emerald-900',
+    card: 'border-emerald-200 bg-emerald-50 dark:border-emerald-900/60 dark:bg-slate-900',
+    badge: 'bg-emerald-200 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200',
   },
   ongoing: {
     label: 'Tournoi en cours',
     message: 'Les matchs sont lancés. Bonne chance !',
-    card: 'border-sky-200 bg-sky-50',
-    badge: 'bg-sky-200 text-sky-900',
+    card: 'border-sky-200 bg-sky-50 dark:border-sky-900/60 dark:bg-slate-900',
+    badge: 'bg-sky-200 text-sky-900 dark:bg-sky-900/50 dark:text-sky-200',
   },
   finished: {
     label: 'Tournoi terminé',
     message: 'Le tournoi est terminé. Bravo pour votre participation !',
-    card: 'border-violet-200 bg-violet-50',
-    badge: 'bg-violet-200 text-violet-900',
+    card: 'border-violet-200 bg-violet-50 dark:border-violet-900/60 dark:bg-slate-900',
+    badge: 'bg-violet-200 text-violet-900 dark:bg-violet-900/50 dark:text-violet-200',
   },
 }
 
