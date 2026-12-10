@@ -89,30 +89,36 @@ async function handleLogout(): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen bg-secondary/30 px-4 py-8 sm:px-6 lg:px-8">
+  <main class="min-h-screen bg-linear-to-b from-slate-50 via-white to-slate-100 px-4 py-6 sm:px-6 lg:px-8">
     <div class="mx-auto max-w-6xl">
       <!-- Top Navigation Bar -->
-      <nav class="mb-6 flex items-center justify-between border-b border-dialog-border/40 pb-4">
-        <RouterLink to="/" class="text-xl font-black tracking-tight text-slate-900">
-          🏆 Tournois
+      <nav
+        class="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/85 px-5 py-3 shadow-sm backdrop-blur-md"
+      >
+        <RouterLink
+          to="/"
+          class="flex items-center gap-2 text-xl font-black tracking-tight text-slate-900 transition-opacity hover:opacity-80"
+        >
+          <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-indigo-600 to-violet-600 text-lg text-white shadow-sm">
+            🏆
+          </span>
+          <span>Tournois</span>
         </RouterLink>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
           <template v-if="isAuthenticated">
             <RouterLink
               v-if="user?.is_superuser"
               to="/associations"
-              class="text-sm font-semibold text-primary hover:underline"
+              class="rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 sm:text-sm"
             >
               Associations
             </RouterLink>
-            <span class="hidden text-sm font-medium text-slate-600 sm:inline">
-              {{ user?.full_name || user?.username }}
-            </span>
             <RouterLink
               to="/profile"
-              class="inline-flex items-center rounded-lg border border-dialog-border bg-dialog-bg px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-secondary/20 sm:text-sm"
+              class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-100 sm:text-sm"
             >
-              Mon profil ({{ user?.full_name || user?.username }})
+              <span aria-hidden="true">👤</span>
+              <span>{{ user?.full_name || user?.username }}</span>
             </RouterLink>
             <UIButton variant="ghost" class="text-xs sm:text-sm" @click="handleLogout">
               Se déconnecter
@@ -121,13 +127,13 @@ async function handleLogout(): Promise<void> {
           <template v-else>
             <RouterLink
               to="/login"
-              class="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              class="inline-flex items-center rounded-xl bg-linear-to-r from-indigo-600 to-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               Se connecter
             </RouterLink>
             <RouterLink
               to="/register"
-              class="inline-flex items-center rounded-lg border border-dialog-border bg-dialog-bg px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-secondary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              class="inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               Créer un compte
             </RouterLink>
@@ -136,13 +142,23 @@ async function handleLogout(): Promise<void> {
       </nav>
 
       <!-- Hero Banner -->
-      <div class="rounded-3xl bg-linear-to-r from-blue-600 to-violet-600 p-8 text-white shadow-lg">
-        <p class="text-sm font-semibold uppercase tracking-wide text-blue-100">Espace joueur</p>
-        <h1 class="mt-2 text-3xl font-black sm:text-4xl">
+      <div
+        class="relative overflow-hidden rounded-3xl bg-linear-to-r from-indigo-600 via-blue-600 to-violet-600 p-8 text-white shadow-xl sm:p-10"
+      >
+        <div
+          class="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/10 blur-2xl"
+          aria-hidden="true"
+        />
+        <span
+          class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-50 backdrop-blur-xs"
+        >
+          ⚡ Compétitions en direct
+        </span>
+        <h1 class="mt-4 text-3xl font-black tracking-tight sm:text-4xl">
           {{ isAuthenticated ? `Bonjour${user?.full_name ? ` ${user.full_name}` : ''} !` : 'Bienvenue sur la plateforme !' }}
         </h1>
-        <p class="mt-2 text-blue-100">
-          {{ isAuthenticated ? 'Voici vos aventures du moment.' : 'Connectez-vous pour rejoindre des tournois et suivre vos matchs en direct.' }}
+        <p class="mt-2 max-w-2xl text-sm text-blue-100 sm:text-base">
+          {{ isAuthenticated ? 'Suivez vos tournois, consultez les brackets en temps réel et gérez vos matchs.' : 'Connectez-vous pour rejoindre des tournois et suivre vos matchs en direct.' }}
         </p>
 
         <div class="mt-6 flex flex-wrap gap-3">
