@@ -198,24 +198,24 @@
     --color-dialog-text: #f8fafc;
     --color-dialog-muted: #94a3b8;
   }
+}
 
-  .dark .text-slate-900 {
-    color: #f8fafc;
-  }
+.dark .text-slate-900 {
+  color: #f8fafc;
+}
 
-  .dark .text-slate-800 {
-    color: #f1f5f9;
-  }
+.dark .text-slate-800 {
+  color: #f1f5f9;
+}
 
-  .dark .text-slate-700 {
-    color: #e2e8f0;
-  }
+.dark .text-slate-700 {
+  color: #e2e8f0;
+}
 
-  .dark .text-slate-600 {
-    color: #cbd5e1;
-  }
+.dark .text-slate-600 {
+  color: #cbd5e1;
+}
 
-  .dark .text-slate-500 {
-    color: #94a3b8;
-  }
+.dark .text-slate-500 {
+  color: #94a3b8;
 }
