@@ -1,5 +1,6 @@
 export { useToast } from './useToast'
 export type { ToastItem, ToastType } from './useToast'
+export { useTheme } from './useTheme'
 export { useAuth } from './useAuth'
 export { getAssociationErrorMessage, useAssociations } from './useAssociations'
 export type {
