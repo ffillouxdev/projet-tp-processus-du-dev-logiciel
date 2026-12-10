@@ -29,6 +29,13 @@ See [Vite Configuration Reference](https://vite.dev/config/).
 bun install
 ```
 
+## Gestion des associations
+
+Les administrateurs de la plateforme (`is_superuser`) peuvent gérer les associations depuis
+`/associations` : créer ou modifier une association, consulter ses membres, leur attribuer un
+rôle ou les retirer. Pour ajouter un membre, il faut saisir son identifiant utilisateur ; l’API
+ne fournit pas de route de recherche des utilisateurs.
+
 ### Compile and Hot-Reload for Development
 
 ```sh

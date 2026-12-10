@@ -14,6 +14,7 @@ const { createTournament, fetchAssociations } = useTournaments()
 
 const name = ref('')
 const description = ref('')
+const game = ref('')
 const maxParticipants = ref<number | ''>('')
 const startDate = ref('')
 const endDate = ref('')
@@ -55,6 +56,7 @@ async function handleSubmit(): Promise<void> {
     const tournament = await createTournament({
       name: name.value.trim(),
       description: description.value.trim() || null,
+      game: game.value.trim() || null,
       max_participants: maxParticipants.value ? Number(maxParticipants.value) : null,
       start_date: startDate.value ? new Date(startDate.value).toISOString() : null,
       end_date: endDate.value ? new Date(endDate.value).toISOString() : null,
@@ -113,6 +115,19 @@ async function handleSubmit(): Promise<void> {
               required
               class="mt-1"
               placeholder="Ex: Tournoi d'échecs d'automne"
+            />
+          </div>
+
+          <div>
+            <label for="tournament-game" class="block text-sm font-semibold text-slate-800">
+              Jeu / discipline
+            </label>
+            <UIInput
+              id="tournament-game"
+              v-model="game"
+              type="text"
+              class="mt-1"
+              placeholder="Ex: Échecs, Rocket League..."
             />
           </div>
 

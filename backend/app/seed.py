@@ -69,6 +69,7 @@ MEMBERSHIPS = [
 class DemoTournament:
     association: str
     name: str
+    game: str
     description: str
     status: str
     start_in_days: int
@@ -82,6 +83,7 @@ TOURNAMENTS = [
     DemoTournament(
         "Avignon Chess Club",
         "Blitz d'automne",
+        "Échecs",
         "Tournoi blitz 5+0 terminé, résultats consultables.",
         "finished",
         -30,
@@ -92,6 +94,7 @@ TOURNAMENTS = [
     DemoTournament(
         "Avignon Chess Club",
         "Open rapide d'Avignon",
+        "Échecs",
         "Tournoi rapide 15+10 en cours, ouvert à tous les joueurs.",
         "ongoing",
         -1,
@@ -102,6 +105,7 @@ TOURNAMENTS = [
     DemoTournament(
         "Avignon Chess Club",
         "Championnat interne",
+        "Échecs",
         "Brouillon visible uniquement par les membres du club.",
         "draft",
         45,
@@ -111,6 +115,7 @@ TOURNAMENTS = [
     DemoTournament(
         "Vaucluse eSport",
         "Coupe Rocket League 2v2",
+        "Rocket League",
         "Inscriptions ouvertes, places limitées.",
         "open",
         14,
@@ -121,6 +126,7 @@ TOURNAMENTS = [
     DemoTournament(
         "Vaucluse eSport",
         "Ligue Smash Bros",
+        "Super Smash Bros. Ultimate",
         "Ligue sur plusieurs semaines, sans limite de participants.",
         "open",
         21,
@@ -131,6 +137,7 @@ TOURNAMENTS = [
     DemoTournament(
         "Vaucluse eSport",
         "LAN de printemps",
+        "Counter-Strike 2",
         "Brouillon en préparation par l'organisateur.",
         "draft",
         120,
@@ -218,6 +225,7 @@ def _upsert_tournaments(
         )
         tournament = tournament or Tournament(name=demo.name, association=association)
         tournament.description = demo.description
+        tournament.game = demo.game
         tournament.status = demo.status
         tournament.max_participants = demo.max_participants
         tournament.start_date = today + timedelta(days=demo.start_in_days)

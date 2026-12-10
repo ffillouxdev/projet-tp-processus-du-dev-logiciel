@@ -10,7 +10,7 @@ from fastapi import (
     WebSocketDisconnect,
     status,
 )
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
@@ -29,6 +29,7 @@ from app.models.participant import TournamentParticipant
 from app.models.role import Role
 from app.models.tournament import Tournament
 from app.models.user import User
+from app.schemas.export import ExportFormat, TournamentExport
 from app.schemas.match import (
     BracketMatchResponse,
     BracketPlayerResponse,
@@ -48,9 +49,19 @@ from app.schemas.tournament import (
     TournamentUpdate,
 )
 from app.services.bracket import generate_single_elimination_bracket
+from app.services.export import (
+    build_tournament_export,
+    export_filename,
+    render_tournament_csv,
+)
 from app.services.websocket import tournament_connection_manager
 
 router = APIRouter()
+
+
+def _escape_like(value: str) -> str:
+    """Escape LIKE wildcards so the search term is matched literally."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 @router.post(
@@ -77,6 +88,7 @@ def create_tournament(
     tournament = Tournament(
         name=tournament_in.name,
         description=tournament_in.description,
+        game=tournament_in.game,
         status=tournament_in.status,
         max_participants=tournament_in.max_participants,
         start_date=tournament_in.start_date,
@@ -97,7 +109,9 @@ def create_tournament(
         "Returns all tournaments the current user is allowed to see. "
         "Published tournaments (open, ongoing, finished) are visible to everyone; "
         "draft tournaments are only visible to members of the organizing association "
-        "and platform administrators."
+        "and platform administrators. "
+        "Results can be narrowed with a case-insensitive text search on the tournament "
+        "name and game, combined with a status filter."
     ),
 )
 def list_tournaments(
@@ -110,12 +124,27 @@ def list_tournaments(
         TournamentStatus | None,
         Query(alias="status", description="Optional tournament status filter"),
     ] = None,
+    search: Annotated[
+        str | None,
+        Query(
+            max_length=150,
+            description="Optional case-insensitive search on the tournament name or game",
+        ),
+    ] = None,
 ) -> list[TournamentResponse]:
     stmt = build_visible_tournaments_stmt(current_user)
     if association_id is not None:
         stmt = stmt.where(Tournament.association_id == association_id)
     if tournament_status is not None:
         stmt = stmt.where(Tournament.status == tournament_status)
+    if search is not None and search.strip():
+        pattern = f"%{_escape_like(search.strip())}%"
+        stmt = stmt.where(
+            or_(
+                Tournament.name.ilike(pattern, escape="\\"),
+                Tournament.game.ilike(pattern, escape="\\"),
+            )
+        )
 
     stmt = stmt.order_by(Tournament.id)
     tournaments = db.scalars(stmt).all()
@@ -180,6 +209,8 @@ def update_tournament(
         tournament.name = tournament_update.name
     if "description" in tournament_update.model_fields_set:
         tournament.description = tournament_update.description
+    if "game" in tournament_update.model_fields_set:
+        tournament.game = tournament_update.game
     if tournament_update.status is not None:
         tournament.status = tournament_update.status
         if tournament.status != "finished":
@@ -495,6 +526,72 @@ def get_tournament_bracket(
 
     matches = db.scalars(stmt).all()
     return [_serialize_match_to_bracket_match(m) for m in matches]
+
+
+@router.get(
+    "/{tournament_id}/export",
+    summary="Export the results of a finished tournament",
+    description=(
+        "Downloads the full recap of a finished tournament: metadata (name, game, "
+        "association, dates, winner), participants and every match with its players and "
+        "final scores. `format=json` (default) returns a JSON document, `format=csv` a CSV "
+        "file with one row per match. Restricted to platform administrators and "
+        "admins/organizers of the organizing association. "
+        "Returns 404 if the tournament does not exist and 409 if it is not finished yet."
+    ),
+    responses={
+        200: {
+            "description": "The export file, sent as an attachment",
+            "content": {
+                "application/json": {"schema": TournamentExport.model_json_schema()},
+                "text/csv": {"schema": {"type": "string"}},
+            },
+        },
+        409: {"description": "The tournament is not finished yet"},
+    },
+)
+def export_tournament(
+    tournament: Annotated[Tournament, Depends(require_tournament_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    export_format: Annotated[
+        ExportFormat,
+        Query(alias="format", description="Export file format"),
+    ] = "json",
+) -> Response:
+    if tournament.status != "finished":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only finished tournaments can be exported",
+        )
+
+    stmt = (
+        select(Tournament)
+        .options(
+            selectinload(Tournament.association),
+            selectinload(Tournament.winner),
+            selectinload(Tournament.participants).selectinload(TournamentParticipant.user),
+            selectinload(Tournament.matches).selectinload(Match.player1),
+            selectinload(Tournament.matches).selectinload(Match.player2),
+            selectinload(Tournament.matches).selectinload(Match.winner),
+        )
+        .where(Tournament.id == tournament.id)
+    )
+    full_tournament = db.scalars(stmt).one()
+    export = build_tournament_export(full_tournament)
+
+    if export_format == "csv":
+        content = render_tournament_csv(export)
+        media_type = "text/csv; charset=utf-8"
+    else:
+        content = export.model_dump_json(indent=2)
+        media_type = "application/json"
+
+    filename = export_filename(full_tournament, export_format)
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 async def _broadcast_tournament_bracket_update(db: Session, tournament: Tournament) -> None:
