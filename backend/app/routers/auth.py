@@ -4,14 +4,18 @@ from typing import Annotated
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies import get_current_active_user
+from app.dependencies import ASSOCIATION_ADMIN_ROLES, get_current_active_user
+from app.models.match import Match
 from app.models.membership import Membership
+from app.models.participant import TournamentParticipant
+from app.models.role import Role
 from app.models.token import RefreshToken
+from app.models.tournament import Tournament
 from app.models.user import User
 from app.schemas.association import UserMembershipResponse
 from app.schemas.token import (
@@ -24,6 +28,9 @@ from app.schemas.token import (
 from app.schemas.user import (
     ChangePasswordRequest,
     UserCreate,
+    UserProfileResponse,
+    UserProfileStats,
+    UserProfileTournamentSummary,
     UserResponse,
     UserUpdate,
 )
@@ -293,6 +300,111 @@ def get_current_user_memberships(
     )
     memberships = db.scalars(stmt).all()
     return [UserMembershipResponse.model_validate(m) for m in memberships]
+
+
+def _to_profile_tournament_summary(tournament: Tournament) -> UserProfileTournamentSummary:
+    return UserProfileTournamentSummary(
+        id=tournament.id,
+        name=tournament.name,
+        status=tournament.status,
+        association_name=tournament.association.name,
+        start_date=tournament.start_date,
+        end_date=tournament.end_date,
+        winner_id=tournament.winner_id,
+    )
+
+
+@router.get(
+    "/me/profile",
+    response_model=UserProfileResponse,
+    summary="Get current user's profile, statistics, and tournament history",
+    description=(
+        "Returns the authenticated user's details, computed match/tournament statistics, "
+        "participated ongoing/finished tournaments, and organized ongoing/finished tournaments."
+    ),
+)
+def get_current_user_full_profile(
+    current_user: Annotated[User, Depends(get_current_active_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> UserProfileResponse:
+    # Played matches: completed matches with two real players (excluding BYEs)
+    played_matches = db.scalars(
+        select(Match).where(
+            Match.status == "completed",
+            Match.player1_id.is_not(None),
+            Match.player2_id.is_not(None),
+            or_(Match.player1_id == current_user.id, Match.player2_id == current_user.id),
+        )
+    ).all()
+
+    matches_played = len(played_matches)
+    wins = sum(1 for m in played_matches if m.winner_id == current_user.id)
+    win_rate = round((wins / matches_played) * 100, 1) if matches_played > 0 else 0.0
+
+    tournaments_won = (
+        db.scalar(
+            select(func.count(Tournament.id)).where(
+                Tournament.status == "finished",
+                Tournament.winner_id == current_user.id,
+            )
+        )
+        or 0
+    )
+
+    participated_tournaments = db.scalars(
+        select(Tournament)
+        .join(TournamentParticipant, TournamentParticipant.tournament_id == Tournament.id)
+        .options(selectinload(Tournament.association))
+        .where(
+            TournamentParticipant.user_id == current_user.id,
+            Tournament.status.in_(("ongoing", "finished")),
+        )
+        .order_by(Tournament.created_at.desc())
+    ).all()
+
+    if current_user.is_superuser:
+        organized_tournaments = db.scalars(
+            select(Tournament)
+            .options(selectinload(Tournament.association))
+            .where(Tournament.status.in_(("ongoing", "finished")))
+            .order_by(Tournament.created_at.desc())
+        ).all()
+    else:
+        admin_association_ids = db.scalars(
+            select(Membership.association_id)
+            .join(Role, Membership.role_id == Role.id)
+            .where(
+                Membership.user_id == current_user.id,
+                func.lower(Role.name).in_(ASSOCIATION_ADMIN_ROLES),
+            )
+        ).all()
+
+        if admin_association_ids:
+            organized_tournaments = db.scalars(
+                select(Tournament)
+                .options(selectinload(Tournament.association))
+                .where(
+                    Tournament.association_id.in_(admin_association_ids),
+                    Tournament.status.in_(("ongoing", "finished")),
+                )
+                .order_by(Tournament.created_at.desc())
+            ).all()
+        else:
+            organized_tournaments = []
+
+    return UserProfileResponse(
+        user=UserResponse.model_validate(current_user),
+        stats=UserProfileStats(
+            matches_played=matches_played,
+            wins=wins,
+            win_rate=win_rate,
+            tournaments_won=tournaments_won,
+        ),
+        participated_tournaments=[
+            _to_profile_tournament_summary(t) for t in participated_tournaments
+        ],
+        organized_tournaments=[_to_profile_tournament_summary(t) for t in organized_tournaments],
+    )
 
 
 @router.patch(
