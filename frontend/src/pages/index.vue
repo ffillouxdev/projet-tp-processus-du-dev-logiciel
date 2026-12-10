@@ -4,6 +4,7 @@ import { TournamentFilters, TournamentList } from '@/components/tournaments'
 import { UIButton } from '@/components/ui'
 import {
   useAuth,
+  useTheme,
   useToast,
   useTournaments,
   type Tournament,
@@ -14,6 +15,7 @@ import {
 const SEARCH_DEBOUNCE_MS = 300
 
 const { isAuthenticated, user, logout, fetchMyMemberships } = useAuth()
+const { isDark, toggleTheme } = useTheme()
 const { success: toastSuccess } = useToast()
 const { fetchVisibleTournaments } = useTournaments()
 const tournaments = ref<Tournament[]>([])
@@ -89,15 +91,15 @@ async function handleLogout(): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen bg-linear-to-b from-slate-50 via-white to-slate-100 px-4 py-6 sm:px-6 lg:px-8">
+  <main class="min-h-screen bg-slate-100 px-4 py-6 transition-colors dark:bg-slate-950 sm:px-6 lg:px-8">
     <div class="mx-auto max-w-6xl">
       <!-- Top Navigation Bar -->
       <nav
-        class="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/85 px-5 py-3 shadow-sm backdrop-blur-md"
+        class="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/85 px-5 py-3 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/85"
       >
         <RouterLink
           to="/"
-          class="flex items-center gap-2 text-xl font-black tracking-tight text-slate-900 transition-opacity hover:opacity-80"
+          class="flex items-center gap-2 text-xl font-black tracking-tight text-slate-900 transition-opacity hover:opacity-80 dark:text-white"
         >
           <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-indigo-600 to-violet-600 text-lg text-white shadow-sm">
             🏆
@@ -105,6 +107,15 @@ async function handleLogout(): Promise<void> {
           <span>Tournois</span>
         </RouterLink>
         <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-base text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            :aria-label="isDark ? 'Passer en mode clair' : 'Passer en mode sombre'"
+            :title="isDark ? 'Mode clair' : 'Mode sombre'"
+            @click="toggleTheme"
+          >
+            {{ isDark ? '☀️' : '🌙' }}
+          </button>
           <template v-if="isAuthenticated">
             <RouterLink
               v-if="user?.is_superuser"
