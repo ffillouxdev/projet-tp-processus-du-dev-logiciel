@@ -11,6 +11,7 @@ export type {
 } from './useAuth'
 export {
   useTournaments,
+  buildTournamentQuery,
   connectTournamentWebSocket,
   getTournamentWebSocketUrl,
 } from './useTournaments'
@@ -21,6 +22,7 @@ export type {
   TournamentBracketPlayer,
   TournamentCreateInput,
   TournamentDetail,
+  TournamentFilters,
   TournamentParticipant,
   TournamentStartResponse,
   TournamentStatus,

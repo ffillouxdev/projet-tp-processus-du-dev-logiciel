@@ -1,13 +1,31 @@
+import { $fetch } from 'ofetch'
 import { useAuth } from './useAuth'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 
 export type TournamentStatus = 'draft' | 'open' | 'ongoing' | 'finished'
 
+export interface TournamentFilters {
+  search?: string
+  status?: TournamentStatus | null
+}
+
+/** Build the query string of GET /tournaments, leaving out empty criteria. */
+export function buildTournamentQuery(filters: TournamentFilters = {}): Record<string, string> {
+  const query: Record<string, string> = {}
+  const search = filters.search?.trim()
+  if (search) query.search = search
+  if (filters.status) query.status = filters.status
+  return query
+}
+
+const publicApi = $fetch.create({ baseURL: API_BASE_URL })
+
 export interface Tournament {
   id: number
   name: string
   description: string | null
+  game: string | null
   status: TournamentStatus
   max_participants: number | null
   start_date: string | null
@@ -86,6 +104,7 @@ export interface AssociationSummary {
 export interface TournamentCreateInput {
   name: string
   description?: string | null
+  game?: string | null
   status?: TournamentStatus
   max_participants?: number | null
   start_date?: string | null
@@ -118,10 +137,15 @@ export function connectTournamentWebSocket(
 }
 
 export function useTournaments() {
-  const { fetchWithAuth } = useAuth()
+  const { fetchWithAuth, isAuthenticated } = useAuth()
 
-  async function fetchVisibleTournaments(): Promise<Tournament[]> {
-    return fetchWithAuth<Tournament[]>('/tournaments')
+  async function fetchVisibleTournaments(filters: TournamentFilters = {}): Promise<Tournament[]> {
+    const query = buildTournamentQuery(filters)
+    // Visitors can browse published tournaments: the API filters drafts by access rights.
+    if (!isAuthenticated.value) {
+      return publicApi<Tournament[]>('/tournaments', { query })
+    }
+    return fetchWithAuth<Tournament[]>('/tournaments', { query })
   }
 
   async function fetchTournament(id: number): Promise<TournamentDetail> {
