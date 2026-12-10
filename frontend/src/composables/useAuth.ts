@@ -36,6 +36,30 @@ export interface UserMembership {
   }
 }
 
+export interface UserProfileStats {
+  matches_played: number
+  wins: number
+  win_rate: number
+  tournaments_won: number
+}
+
+export interface UserProfileTournamentSummary {
+  id: number
+  name: string
+  status: string
+  association_name: string
+  start_date: string | null
+  end_date: string | null
+  winner_id: number | null
+}
+
+export interface UserProfileResponse {
+  user: User
+  stats: UserProfileStats
+  participated_tournaments: UserProfileTournamentSummary[]
+  organized_tournaments: UserProfileTournamentSummary[]
+}
+
 export interface RegisterRequest {
   email: string
   username: string
@@ -238,6 +262,10 @@ async function fetchMyMemberships(): Promise<UserMembership[]> {
   }
 }
 
+async function fetchMyProfile(): Promise<UserProfileResponse> {
+  return fetchWithAuth<UserProfileResponse>('/auth/me/profile')
+}
+
 export function useAuth() {
   return {
     user,
@@ -250,5 +278,6 @@ export function useAuth() {
     logout,
     fetchWithAuth,
     fetchMyMemberships,
+    fetchMyProfile,
   }
 }
