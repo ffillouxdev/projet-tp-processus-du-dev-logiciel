@@ -91,6 +91,116 @@ def test_anonymous_and_unaffiliated_users_only_see_published_tournaments(
     )
 
 
+def _listed_names(
+    client: TestClient,
+    params: dict[str, str],
+    headers: dict[str, str] | None = None,
+) -> set[str]:
+    response = client.get("/tournaments", params=params, headers=headers)
+    assert response.status_code == 200, response.text
+    return {t["name"] for t in response.json()}
+
+
+def test_search_matches_tournament_name_or_game_case_insensitively(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    load_demo_data(db_session)
+
+    # Name match, case-insensitive
+    assert _listed_names(client, params={"search": "smash"}) == {"Ligue Smash Bros"}
+    # Game match (the name does not contain the word)
+    assert _listed_names(client, params={"search": "échecs"}) == {
+        "Blitz d'automne",
+        "Open rapide d'Avignon",
+    }
+    # Surrounding blanks are ignored and a blank search returns every visible tournament
+    assert _listed_names(client, params={"search": "  rocket  "}) == {"Coupe Rocket League 2v2"}
+    assert len(_listed_names(client, params={"search": "   "})) == 4
+    # LIKE wildcards are matched literally
+    assert _listed_names(client, params={"search": "%"}) == set()
+    assert _listed_names(client, params={"search": "_"}) == set()
+    # Game is exposed in the response
+    response = client.get("/tournaments", params={"search": "rocket"})
+    assert response.json()[0]["game"] == "Rocket League"
+
+
+def test_search_combined_with_status_returns_exact_matches(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    load_demo_data(db_session)
+
+    assert _listed_names(client, params={"search": "échecs", "status": "ongoing"}) == {
+        "Open rapide d'Avignon"
+    }
+    assert _listed_names(client, params={"search": "échecs", "status": "finished"}) == {
+        "Blitz d'automne"
+    }
+    assert _listed_names(client, params={"search": "league", "status": "open"}) == {
+        "Coupe Rocket League 2v2"
+    }
+    # No tournament matches both criteria
+    assert _listed_names(client, params={"search": "smash", "status": "finished"}) == set()
+    assert _listed_names(client, params={"search": "inexistant"}) == set()
+
+
+def test_search_keeps_drafts_hidden_from_unauthorized_users(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    load_demo_data(db_session)
+
+    # "Championnat interne" (chess) and "LAN de printemps" (Counter-Strike 2) are drafts
+    assert _listed_names(client, params={"search": "championnat"}) == set()
+    assert _listed_names(client, params={"search": "counter"}) == set()
+    assert (
+        _listed_names(
+            client,
+            params={"search": "counter"},
+            headers=_login_headers(client, "alice"),
+        )
+        == set()
+    )
+    # Members of the organizing association and admins still find their drafts
+    assert _listed_names(
+        client,
+        params={"search": "counter", "status": "draft"},
+        headers=_login_headers(client, "bob"),
+    ) == {"LAN de printemps"}
+    assert _listed_names(
+        client,
+        params={"search": "championnat"},
+        headers=_login_headers(client, "admin"),
+    ) == {"Championnat interne"}
+
+
+def test_game_can_be_set_on_create_and_update(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    load_demo_data(db_session)
+    headers = _login_headers(client, "admin")
+    chess_club = _association_by_name(db_session, "Avignon Chess Club")
+
+    created = client.post(
+        "/tournaments",
+        headers=headers,
+        json={"name": "Tournoi Go", "game": "  Go  ", "association_id": chess_club.id},
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["game"] == "Go"
+
+    tournament_id = created.json()["id"]
+    updated = client.patch(f"/tournaments/{tournament_id}", headers=headers, json={"game": "Shogi"})
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["game"] == "Shogi"
+
+    cleared = client.patch(f"/tournaments/{tournament_id}", headers=headers, json={"game": " "})
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["game"] is None
+
+
 def test_association_members_and_organizers_only_see_own_association_drafts(
     client: TestClient,
     db_session: Session,

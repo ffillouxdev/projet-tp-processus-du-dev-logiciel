@@ -76,3 +76,27 @@ class UserResponse(UserBase):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class UserProfileStats(BaseModel):
+    matches_played: int
+    wins: int
+    win_rate: float
+    tournaments_won: int
+
+
+class UserProfileTournamentSummary(BaseModel):
+    id: int
+    name: str
+    status: str
+    association_name: str
+    start_date: datetime | None = None
+    end_date: datetime | None = None
+    winner_id: int | None = None
+
+
+class UserProfileResponse(BaseModel):
+    user: UserResponse
+    stats: UserProfileStats
+    participated_tournaments: list[UserProfileTournamentSummary]
+    organized_tournaments: list[UserProfileTournamentSummary]

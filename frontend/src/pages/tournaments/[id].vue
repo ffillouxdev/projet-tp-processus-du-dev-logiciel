@@ -4,9 +4,12 @@ import { useRoute } from 'vue-router'
 import { TournamentBracket } from '@/components/tournaments'
 import { UIButton, UIDialog } from '@/components/ui'
 import {
+  buildExportFilename,
+  downloadBlob,
   useAuth,
   useToast,
   useTournaments,
+  type TournamentExportFormat,
   type TournamentBracketMatch,
   type TournamentDetail,
   type TournamentParticipant,
@@ -24,7 +27,9 @@ const {
   leaveTournament,
   startTournament,
   reportScore,
+  resolveDispute,
   declareForfeit,
+  exportTournament,
   connectTournamentWebSocket,
 } = useTournaments()
 const tournamentId = Number(route.params.id)
@@ -65,6 +70,7 @@ const isForfeitDialogOpen = ref(false)
 const selectedMatch = ref<TournamentBracketMatch | null>(null)
 const scorePlayer1 = ref<number | ''>('')
 const scorePlayer2 = ref<number | ''>('')
+const disputeReason = ref('')
 const forfeitUserId = ref<number | null>(null)
 const isReportingScore = ref(false)
 const isForfeiting = ref(false)
@@ -72,11 +78,21 @@ const registrationError = ref('')
 const startError = ref('')
 const scoreError = ref('')
 const forfeitError = ref('')
+const exportingFormat = ref<TournamentExportFormat | null>(null)
+const isFinished = computed(() => tournament.value.status === 'finished')
 const isRegistered = computed(() =>
   Boolean(
     tournament.value?.participants.some((participant) => participant.user_id === user.value?.id),
   ),
 )
+
+const winnerName = computed(() => {
+  if (!tournament.value.winner_id) return null
+  const p = tournament.value.participants.find(
+    (participant) => participant.user_id === tournament.value.winner_id,
+  )
+  return p ? p.user.full_name || p.user.username : null
+})
 
 const isOrganizer = computed(() => {
   if (!user.value || !tournament.value) return false
@@ -209,7 +225,12 @@ async function handleStart(): Promise<void> {
 function canInteractWithMatch(match: TournamentBracketMatch): boolean {
   if (!user.value || !tournament.value) return false
   if (tournament.value.status !== 'ongoing') return false
-  if (match.winner_id !== null || match.status !== 'pending') {
+  if (
+    match.winner_id !== null ||
+    match.status === 'completed' ||
+    match.status === 'winner' ||
+    match.status === 'loser'
+  ) {
     return false
   }
 
@@ -224,8 +245,10 @@ function canInteractWithMatch(match: TournamentBracketMatch): boolean {
     return false
   }
 
-  const isMatchParticipant = user.value.id === p1.id || user.value.id === p2.id
-  return isMatchParticipant || isOrganizer.value
+  if (isOrganizer.value) return true
+  if (match.status === 'disputed') return false
+
+  return user.value.id === p1.id || user.value.id === p2.id
 }
 
 function handleSelectMatch(match: TournamentBracketMatch): void {
@@ -235,6 +258,7 @@ function handleSelectMatch(match: TournamentBracketMatch): void {
   selectedMatch.value = match
   scorePlayer1.value = match.players[0].score ?? 0
   scorePlayer2.value = match.players[1].score ?? 0
+  disputeReason.value = ''
   scoreError.value = ''
   isScoreDialogOpen.value = true
 }
@@ -252,13 +276,24 @@ async function handleReportScore(): Promise<void> {
   scoreError.value = ''
 
   try {
-    await reportScore(
-      tournamentId,
-      selectedMatch.value.id,
-      Number(scorePlayer1.value),
-      Number(scorePlayer2.value),
-    )
-    toastSuccess('Score bien enregistré')
+    if (isOrganizer.value && selectedMatch.value.status === 'disputed') {
+      await resolveDispute(
+        tournamentId,
+        selectedMatch.value.id,
+        Number(scorePlayer1.value),
+        Number(scorePlayer2.value),
+        disputeReason.value,
+      )
+      toastSuccess('Litige arbitré et score validé !')
+    } else {
+      await reportScore(
+        tournamentId,
+        selectedMatch.value.id,
+        Number(scorePlayer1.value),
+        Number(scorePlayer2.value),
+      )
+      toastSuccess('Score bien enregistré')
+    }
     isScoreDialogOpen.value = false
     bracket.value = await fetchTournamentBracket(tournamentId)
   } catch (error) {
@@ -339,6 +374,40 @@ async function handleConfirmForfeit(): Promise<void> {
   }
 }
 
+/** Read the API error detail; with a blob response it arrives as a Blob, not as JSON. */
+async function readExportError(error: unknown): Promise<string> {
+  const data =
+    typeof error === 'object' && error !== null && 'data' in error ? error.data : undefined
+  try {
+    const parsed: unknown = data instanceof Blob ? JSON.parse(await data.text()) : data
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'detail' in parsed &&
+      typeof parsed.detail === 'string'
+    ) {
+      return parsed.detail
+    }
+  } catch {
+    // Not a JSON error body: fall back to the generic message below.
+  }
+  return error instanceof Error ? error.message : "Impossible d'exporter les résultats."
+}
+
+async function handleExport(format: TournamentExportFormat): Promise<void> {
+  if (!isFinished.value || exportingFormat.value) return
+  exportingFormat.value = format
+  try {
+    const file = await exportTournament(tournamentId, format)
+    downloadBlob(file, buildExportFilename(tournament.value, format))
+    toastSuccess(`Résultats exportés en ${format.toUpperCase()}.`)
+  } catch (error) {
+    toastError(await readExportError(error))
+  } finally {
+    exportingFormat.value = null
+  }
+}
+
 const statusContent: Record<TournamentStatus, { label: string; color: string }> = {
   draft: { label: 'Bientôt disponible', color: 'bg-amber-100 text-amber-800' },
   open: { label: 'Inscriptions ouvertes', color: 'bg-emerald-100 text-emerald-800' },
@@ -392,7 +461,19 @@ function formatDate(date: string | null): string | null {
         <p v-if="tournament.description" class="mt-5 max-w-2xl text-blue-50">
           {{ tournament.description }}
         </p>
-        <div v-if="tournament.status === 'open'" class="mt-6">
+        <div
+          v-if="tournament.status === 'finished' && winnerName"
+          class="mt-6 inline-flex items-center gap-3 rounded-2xl border border-amber-300/60 bg-amber-400/20 px-5 py-3 text-amber-50 backdrop-blur-sm"
+        >
+          <span class="text-2xl" aria-hidden="true">🏆</span>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-amber-200">
+              Vainqueur du tournoi
+            </p>
+            <p class="text-lg font-black text-white">{{ winnerName }}</p>
+          </div>
+        </div>
+        <div v-if="user && tournament.status === 'open'" class="mt-6">
           <div v-if="!isRegistered" class="flex flex-wrap gap-3">
             <UIButton variant="secondary" :loading="isJoining" @click="handleJoin">
               Rejoindre le tournoi
@@ -412,6 +493,29 @@ function formatDate(date: string | null): string | null {
           <UIButton variant="primary" @click="isStartDialogOpen = true">
             Lancer le tournoi
           </UIButton>
+        </div>
+        <div v-if="isOrganizer" class="mt-6">
+          <div class="flex flex-wrap gap-3" role="group" aria-label="Exporter les résultats">
+            <UIButton
+              variant="secondary"
+              :disabled="!isFinished || exportingFormat !== null"
+              :loading="exportingFormat === 'json'"
+              @click="handleExport('json')"
+            >
+              Exporter en JSON
+            </UIButton>
+            <UIButton
+              variant="secondary"
+              :disabled="!isFinished || exportingFormat !== null"
+              :loading="exportingFormat === 'csv'"
+              @click="handleExport('csv')"
+            >
+              Exporter en CSV
+            </UIButton>
+          </div>
+          <p v-if="!isFinished" class="mt-2 text-sm text-blue-100">
+            L'export des résultats sera disponible une fois le tournoi terminé.
+          </p>
         </div>
       </header>
 
@@ -440,6 +544,20 @@ function formatDate(date: string | null): string | null {
         description="Renseignez le score final des deux adversaires."
       >
         <div v-if="selectedMatch" class="space-y-4">
+          <div
+            v-if="selectedMatch.status === 'disputed'"
+            class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"
+          >
+            <p class="font-bold">⚠️ Match en litige</p>
+            <p v-if="selectedMatch.player1_reported_score" class="mt-1">
+              {{ selectedMatch.players[0].name }} a déclaré :
+              <strong>{{ selectedMatch.player1_reported_score[0] }} - {{ selectedMatch.player1_reported_score[1] }}</strong>
+            </p>
+            <p v-if="selectedMatch.player2_reported_score">
+              {{ selectedMatch.players[1].name }} a déclaré :
+              <strong>{{ selectedMatch.player2_reported_score[0] }} - {{ selectedMatch.player2_reported_score[1] }}</strong>
+            </p>
+          </div>
           <div class="flex items-center justify-between gap-4 rounded-xl border border-dialog-border bg-secondary/10 p-3">
             <span class="font-bold text-gray-900 dark:text-gray-100">{{ selectedMatch.players[0].name }}</span>
             <input
@@ -458,6 +576,18 @@ function formatDate(date: string | null): string | null {
               min="0"
               class="w-20 rounded-lg border border-dialog-border bg-dialog-bg p-2 text-center text-lg font-bold"
               placeholder="0"
+            />
+          </div>
+          <div v-if="isOrganizer && selectedMatch.status === 'disputed'">
+            <label for="dispute-reason" class="block text-xs font-semibold text-slate-700">
+              Motif de l'arbitrage (optionnel)
+            </label>
+            <input
+              id="dispute-reason"
+              v-model="disputeReason"
+              type="text"
+              class="mt-1 w-full rounded-lg border border-dialog-border bg-dialog-bg p-2 text-sm"
+              placeholder="Ex: Score vérifié par l'arbitre"
             />
           </div>
           <p v-if="scoreError" role="alert" class="text-sm font-semibold text-danger">

@@ -1,6 +1,14 @@
 export { useToast } from './useToast'
 export type { ToastItem, ToastType } from './useToast'
 export { useAuth } from './useAuth'
+export { getAssociationErrorMessage, useAssociations } from './useAssociations'
+export type {
+  Association,
+  AssociationDetail,
+  AssociationInput,
+  AssociationMember,
+  AssociationRole,
+} from './useAssociations'
 export type {
   AuthResponse,
   LoginRequest,
@@ -8,9 +16,15 @@ export type {
   TokenResponse,
   User,
   UserMembership,
+  UserProfileResponse,
+  UserProfileStats,
+  UserProfileTournamentSummary,
 } from './useAuth'
 export {
   useTournaments,
+  buildTournamentQuery,
+  buildExportFilename,
+  downloadBlob,
   connectTournamentWebSocket,
   getTournamentWebSocketUrl,
 } from './useTournaments'
@@ -21,6 +35,8 @@ export type {
   TournamentBracketPlayer,
   TournamentCreateInput,
   TournamentDetail,
+  TournamentExportFormat,
+  TournamentFilters,
   TournamentParticipant,
   TournamentStartResponse,
   TournamentStatus,

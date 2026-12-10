@@ -38,9 +38,52 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/associations/': RouteRecordInfo<
+      '/associations/',
+      '/associations',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/associations/[id]': RouteRecordInfo<
+      '/associations/[id]',
+      '/associations/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | '/associations/[id]/'
+      | '/associations/[id]/edit'
+    >,
+    '/associations/[id]/': RouteRecordInfo<
+      '/associations/[id]/',
+      '/associations/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/associations/[id]/edit': RouteRecordInfo<
+      '/associations/[id]/edit',
+      '/associations/:id/edit',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/associations/create': RouteRecordInfo<
+      '/associations/create',
+      '/associations/create',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/login': RouteRecordInfo<
       '/login',
       '/login',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/profile': RouteRecordInfo<
+      '/profile',
+      '/profile',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -87,9 +130,59 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/associations/index.vue': {
+      routes:
+        | '/associations/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/associations/[id].vue': {
+      routes:
+        | '/associations/[id]'
+        | '/associations/[id]/'
+        | '/associations/[id]/edit'
+      views:
+        | 'default'
+      pathParamNames:
+        | 'id'
+    }
+    'src/pages/associations/[id]/index.vue': {
+      routes:
+        | '/associations/[id]/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/associations/[id]/edit.vue': {
+      routes:
+        | '/associations/[id]/edit'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/associations/create.vue': {
+      routes:
+        | '/associations/create'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/login.vue': {
       routes:
         | '/login'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/profile.vue': {
+      routes:
+        | '/profile'
       views:
         | never
       pathParamNames:

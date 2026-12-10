@@ -2,9 +2,15 @@
 import TournamentCard from './TournamentCard.vue'
 import type { Tournament } from '@/composables'
 
-defineProps<{
-  tournaments: Tournament[]
-}>()
+withDefaults(
+  defineProps<{
+    tournaments: Tournament[]
+    emptyMessage?: string
+  }>(),
+  {
+    emptyMessage: 'Aucun tournoi pour le moment. Revenez bientôt !',
+  },
+)
 </script>
 
 <template>
@@ -15,10 +21,12 @@ defineProps<{
       :tournament="tournament"
     />
   </div>
-  <p
+  <div
     v-else
+    role="status"
     class="rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50 p-8 text-center font-medium text-blue-800"
   >
-    Aucun tournoi pour le moment. Revenez bientôt !
-  </p>
+    <p>{{ emptyMessage }}</p>
+    <slot name="empty-actions" />
+  </div>
 </template>
