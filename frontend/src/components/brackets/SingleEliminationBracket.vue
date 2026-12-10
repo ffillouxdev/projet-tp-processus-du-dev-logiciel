@@ -64,6 +64,7 @@ const rounds = computed(() => {
               v-for="match in round.matches"
               :key="match.id"
               :players="match.players"
+              :status="match.status"
               :interactive="isMatchInteractive(match.id)"
               @click="emit('selectMatch', match.id)"
             />

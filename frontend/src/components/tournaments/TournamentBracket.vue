@@ -42,6 +42,7 @@ const bracketMatches = computed<SingleEliminationMatches>(() =>
     return {
       id: match.id,
       round: match.round,
+      status: match.status,
       players: [
         {
           ...firstPlayer,
