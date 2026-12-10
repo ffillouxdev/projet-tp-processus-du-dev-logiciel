@@ -264,6 +264,22 @@ export function useTournaments() {
     })
   }
 
+  async function updateTournament(
+    id: number,
+    input: Partial<Omit<TournamentCreateInput, 'association_id'>>,
+  ): Promise<Tournament> {
+    return fetchWithAuth<Tournament>(`/tournaments/${id}`, {
+      method: 'PATCH',
+      body: input,
+    })
+  }
+
+  async function deleteTournament(id: number): Promise<void> {
+    await fetchWithAuth(`/tournaments/${id}`, {
+      method: 'DELETE',
+    })
+  }
+
   async function resolveDispute(
     tournamentId: number,
     matchId: number,
@@ -290,6 +306,8 @@ export function useTournaments() {
     fetchTournamentBracket,
     fetchAssociations,
     createTournament,
+    updateTournament,
+    deleteTournament,
     exportTournament,
     joinTournament,
     leaveTournament,

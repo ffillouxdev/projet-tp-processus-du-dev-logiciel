@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { TournamentBracket } from '@/components/tournaments'
 import { UIButton, UIDialog } from '@/components/ui'
 import {
@@ -18,11 +18,14 @@ import {
 } from '@/composables'
 
 const route = useRoute('/tournaments/[id]')
+const router = useRouter()
 const { user, fetchMyMemberships } = useAuth()
 const { success: toastSuccess, error: toastError } = useToast()
 const {
   fetchTournament,
   fetchTournamentBracket,
+  updateTournament,
+  deleteTournament,
   joinTournament,
   leaveTournament,
   startTournament,
@@ -65,6 +68,9 @@ const isJoining = ref(false)
 const isLeaving = ref(false)
 const isStarting = ref(false)
 const isStartDialogOpen = ref(false)
+const isDeleteDialogOpen = ref(false)
+const isUpdatingStatus = ref(false)
+const isDeleting = ref(false)
 const isScoreDialogOpen = ref(false)
 const isForfeitDialogOpen = ref(false)
 const selectedMatch = ref<TournamentBracketMatch | null>(null)
@@ -374,6 +380,39 @@ async function handleConfirmForfeit(): Promise<void> {
   }
 }
 
+async function handleOpenRegistrations(): Promise<void> {
+  isUpdatingStatus.value = true
+  try {
+    const updated = await updateTournament(tournamentId, { status: 'open' })
+    if (tournament.value) {
+      tournament.value.status = updated.status
+    }
+    toastSuccess('Inscriptions ouvertes pour ce tournoi !')
+  } catch (error) {
+    toastError(
+      error instanceof Error ? error.message : "Impossible d'ouvrir les inscriptions.",
+    )
+  } finally {
+    isUpdatingStatus.value = false
+  }
+}
+
+async function handleDeleteTournament(): Promise<void> {
+  isDeleting.value = true
+  try {
+    await deleteTournament(tournamentId)
+    toastSuccess('Tournoi supprimé avec succès.')
+    isDeleteDialogOpen.value = false
+    await router.push('/')
+  } catch (error) {
+    toastError(
+      error instanceof Error ? error.message : 'Impossible de supprimer ce tournoi.',
+    )
+  } finally {
+    isDeleting.value = false
+  }
+}
+
 /** Read the API error detail; with a blob response it arrives as a Blob, not as JSON. */
 async function readExportError(error: unknown): Promise<string> {
   const data =
@@ -405,6 +444,7 @@ async function handleExport(format: TournamentExportFormat): Promise<void> {
     toastError(await readExportError(error))
   } finally {
     exportingFormat.value = null
+>>>>>>> origin/dev
   }
 }
 
@@ -489,9 +529,24 @@ function formatDate(date: string | null): string | null {
             {{ registrationError }}
           </p>
         </div>
-        <div v-if="isOrganizer && ['draft', 'open'].includes(tournament.status)" class="mt-6">
-          <UIButton variant="primary" @click="isStartDialogOpen = true">
+        <div v-if="isOrganizer" class="mt-6 flex flex-wrap gap-3">
+          <UIButton
+            v-if="tournament.status === 'draft'"
+            variant="secondary"
+            :loading="isUpdatingStatus"
+            @click="handleOpenRegistrations"
+          >
+            Ouvrir les inscriptions
+          </UIButton>
+          <UIButton
+            v-if="['draft', 'open'].includes(tournament.status)"
+            variant="primary"
+            @click="isStartDialogOpen = true"
+          >
             Lancer le tournoi
+          </UIButton>
+          <UIButton variant="danger" @click="isDeleteDialogOpen = true">
+            Supprimer le tournoi
           </UIButton>
         </div>
         <div v-if="isOrganizer" class="mt-6">
@@ -518,6 +573,22 @@ function formatDate(date: string | null): string | null {
           </p>
         </div>
       </header>
+
+      <UIDialog
+        v-model="isDeleteDialogOpen"
+        title="Supprimer le tournoi"
+        description="Cette action est irréversible et supprimera toutes les données associées."
+      >
+        <p>Voulez-vous vraiment supprimer « {{ tournament.name }} » ?</p>
+        <template #footer="{ close }">
+          <UIButton variant="ghost" :disabled="isDeleting" @click="close">
+            Annuler
+          </UIButton>
+          <UIButton variant="danger" :loading="isDeleting" @click="handleDeleteTournament">
+            Confirmer la suppression
+          </UIButton>
+        </template>
+      </UIDialog>
 
       <UIDialog
         v-model="isStartDialogOpen"
