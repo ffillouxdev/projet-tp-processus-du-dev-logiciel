@@ -27,7 +27,7 @@ function formatDate(date: string | null): string | null {
 </script>
 
 <template>
-  <main class="min-h-screen bg-secondary/30 px-4 py-10 sm:px-6 lg:px-8">
+  <main class="min-h-screen bg-transparent px-4 py-10 sm:px-6 lg:px-8">
     <div class="mx-auto max-w-6xl">
       <RouterLink to="/" class="text-sm font-semibold text-primary hover:underline">
         Retour aux tournois

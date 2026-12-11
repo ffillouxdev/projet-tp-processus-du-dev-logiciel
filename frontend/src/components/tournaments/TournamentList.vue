@@ -24,7 +24,7 @@ withDefaults(
   <div
     v-else
     role="status"
-    class="rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50 p-8 text-center font-medium text-blue-800"
+    class="rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50 p-8 text-center font-medium text-blue-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
   >
     <p>{{ emptyMessage }}</p>
     <slot name="empty-actions" />

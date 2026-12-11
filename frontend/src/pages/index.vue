@@ -91,7 +91,7 @@ async function handleLogout(): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-100 px-4 py-6 transition-colors dark:bg-slate-950 sm:px-6 lg:px-8">
+  <main class="min-h-screen bg-transparent px-4 py-6 sm:px-6 lg:px-8">
     <div class="mx-auto max-w-6xl">
       <!-- Top Navigation Bar -->
       <nav
