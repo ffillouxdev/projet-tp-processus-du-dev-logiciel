@@ -51,7 +51,7 @@ function formatDate(date: string | null): string | null {
   <RouterLink
     :to="`/tournaments/${tournament.id}`"
     :class="[
-      'group block rounded-2xl border bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+      'group block rounded-2xl border p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
       currentStatus.card,
     ]"
   >

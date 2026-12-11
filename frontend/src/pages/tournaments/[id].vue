@@ -463,7 +463,7 @@ function formatDate(date: string | null): string | null {
 </script>
 
 <template>
-  <main class="min-h-screen bg-secondary/30 px-4 py-10 sm:px-6 lg:px-8">
+  <main class="min-h-screen bg-transparent px-4 py-10 sm:px-6 lg:px-8">
     <div class="mx-auto max-w-6xl">
       <RouterLink to="/" class="text-sm font-semibold text-primary hover:underline">
         Retour aux tournois
@@ -472,7 +472,7 @@ function formatDate(date: string | null): string | null {
       <div
         v-if="loadError || !tournament"
         role="alert"
-        class="mt-6 rounded-2xl border border-red-200 bg-red-50 p-8 text-center"
+        class="mt-6 rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900/50 dark:bg-red-950/30"
       >
         <p class="text-base font-bold text-danger">
           {{ loadError || 'Tournoi introuvable.' }}
@@ -617,7 +617,7 @@ function formatDate(date: string | null): string | null {
         <div v-if="selectedMatch" class="space-y-4">
           <div
             v-if="selectedMatch.status === 'disputed'"
-            class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"
+            class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
           >
             <p class="font-bold">⚠️ Match en litige</p>
             <p v-if="selectedMatch.player1_reported_score" class="mt-1">

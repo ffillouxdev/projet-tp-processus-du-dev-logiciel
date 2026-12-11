@@ -42,7 +42,7 @@ async function handleLogin(data: LoginFormData): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen flex flex-col justify-center py-12 sm:px-6 lg:px-8 bg-secondary/30">
+  <main class="min-h-screen flex flex-col justify-center py-12 sm:px-6 lg:px-8 bg-transparent">
     <div class="max-w-6xl mx-auto">
       <UITitle tag="h1" class="!mb-0"> Se connecter </UITitle>
       <!-- Login Card -->
