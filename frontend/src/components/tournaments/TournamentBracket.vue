@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
+  DoubleEliminationBracket,
   SingleEliminationBracket,
+  type DoubleEliminationBracketData,
   type SingleEliminationMatch,
   type SingleEliminationMatches,
 } from '@/components/brackets'
@@ -69,54 +71,31 @@ const isDoubleElimination = computed(
 
 const bracketMatches = computed<SingleEliminationMatches>(() => toSingleElimMatches(props.matches))
 
-const winnersMatches = computed<SingleEliminationMatches>(() =>
-  toSingleElimMatches(props.matches.filter((m) => !m.bracket_type || m.bracket_type === 'winners')),
-)
+const doubleEliminationData = computed<DoubleEliminationBracketData>(() => {
+  const winners = toSingleElimMatches(
+    props.matches.filter((m) => !m.bracket_type || m.bracket_type === 'winners'),
+  )
+  const losers = toSingleElimMatches(props.matches.filter((m) => m.bracket_type === 'losers'))
+  const grandFinalList = toSingleElimMatches(
+    props.matches.filter((m) => m.bracket_type === 'grand_final'),
+  )
 
-const losersMatches = computed<SingleEliminationMatches>(() =>
-  toSingleElimMatches(props.matches.filter((m) => m.bracket_type === 'losers')),
-)
-
-const grandFinalMatches = computed<SingleEliminationMatches>(() =>
-  toSingleElimMatches(props.matches.filter((m) => m.bracket_type === 'grand_final')),
-)
+  return {
+    initialMatches: winners,
+    losersMatches: losers,
+    grandFinal: grandFinalList[0],
+  }
+})
 </script>
 
 <template>
-  <div v-if="isDoubleElimination && props.matches.length" class="space-y-6">
-    <div>
-      <h3 class="mb-2 text-xs font-bold uppercase tracking-wider text-primary">
-        🏆 Bracket des gagnants (Winners Bracket)
-      </h3>
-      <SingleEliminationBracket
-        :matches="winnersMatches"
-        :is-match-interactive="checkMatchInteractive"
-        @select-match="handleSelectMatch"
-      />
-    </div>
-
-    <div v-if="losersMatches.length">
-      <h3 class="mb-2 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-        🔄 Bracket des perdants (Loser Bracket)
-      </h3>
-      <SingleEliminationBracket
-        :matches="losersMatches"
-        :is-match-interactive="checkMatchInteractive"
-        @select-match="handleSelectMatch"
-      />
-    </div>
-
-    <div v-if="grandFinalMatches.length">
-      <h3 class="mb-2 text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">
-        👑 Grande Finale
-      </h3>
-      <SingleEliminationBracket
-        :matches="grandFinalMatches"
-        :is-match-interactive="checkMatchInteractive"
-        @select-match="handleSelectMatch"
-      />
-    </div>
-  </div>
+  <DoubleEliminationBracket
+    v-if="isDoubleElimination && props.matches.length"
+    :bracket="doubleEliminationData"
+    :is-match-interactive="checkMatchInteractive"
+    title="Tableau des matchs (Double élimination)"
+    @select-match="handleSelectMatch"
+  />
   <SingleEliminationBracket
     v-else-if="bracketMatches.length"
     :matches="bracketMatches"
