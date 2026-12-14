@@ -6,7 +6,7 @@ import { getAssociationErrorMessage, useAssociations, useToast } from '@/composa
 
 const router = useRouter()
 const { createAssociation } = useAssociations()
-const { success: toastSuccess } = useToast()
+const { success: toastSuccess, error: toastError } = useToast()
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 
@@ -20,6 +20,7 @@ async function handleSubmit(input: { name: string; description: string | null })
     await router.push(`/associations/${association.id}`)
   } catch (error) {
     errorMessage.value = getAssociationErrorMessage(error, 'Impossible de créer l’association.')
+    toastError(errorMessage.value)
   } finally {
     isSubmitting.value = false
   }

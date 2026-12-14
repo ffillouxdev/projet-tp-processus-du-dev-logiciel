@@ -20,7 +20,7 @@ import {
 const route = useRoute('/tournaments/[id]')
 const router = useRouter()
 const { user, fetchMyMemberships } = useAuth()
-const { success: toastSuccess, error: toastError } = useToast()
+const { success: toastSuccess, error: toastError, warning: toastWarning } = useToast()
 const {
   fetchTournament,
   fetchTournamentBracket,
@@ -111,6 +111,10 @@ const isOrganizer = computed(() => {
   )
 })
 
+const disputedMatches = computed(() =>
+  bracket.value.filter((match) => match.status === 'disputed'),
+)
+
 let socket: WebSocket | null = null
 
 onMounted(async () => {
@@ -126,7 +130,20 @@ onMounted(async () => {
 
   socket = connectTournamentWebSocket(tournamentId, (data) => {
     if (data.bracket) {
+      const previousDisputedIds = new Set(
+        bracket.value.filter((m) => m.status === 'disputed').map((m) => m.id),
+      )
       bracket.value = data.bracket
+      if (isOrganizer.value) {
+        const newlyDisputed = data.bracket.filter(
+          (m) => m.status === 'disputed' && !previousDisputedIds.has(m.id),
+        )
+        for (const match of newlyDisputed) {
+          toastWarning(
+            `Litige déclaré : ${match.players[0].name} vs ${match.players[1].name}. Arbitrage requis.`,
+          )
+        }
+      }
     }
     if (data.status && tournament.value) {
       tournament.value.status = data.status
@@ -731,6 +748,34 @@ function formatDate(date: string | null): string | null {
           </UIButton>
         </template>
       </UIDialog>
+
+      <div
+        v-if="isOrganizer && disputedMatches.length > 0"
+        role="alert"
+        class="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950 shadow-sm dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
+      >
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="text-base font-black">
+              ⚠️ {{ disputedMatches.length === 1 ? '1 match en litige nécessite votre arbitrage' : `${disputedMatches.length} matchs en litige nécessitent votre arbitrage` }}
+            </p>
+            <p class="mt-1 text-sm text-amber-900/90 dark:text-amber-200/90">
+              Deux adversaires ont saisi des scores différents. Sélectionnez un match pour trancher manuellement le résultat.
+            </p>
+          </div>
+        </div>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <UIButton
+            v-for="match in disputedMatches"
+            :key="match.id"
+            variant="secondary"
+            type="button"
+            @click="handleSelectMatch(match)"
+          >
+            Arbitrer : {{ match.players[0].name }} vs {{ match.players[1].name }}
+          </UIButton>
+        </div>
+      </div>
 
       <div class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section class="rounded-2xl border border-dialog-border bg-dialog-bg p-6 shadow-sm" aria-labelledby="bracket-title">

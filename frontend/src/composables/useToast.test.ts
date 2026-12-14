@@ -34,6 +34,19 @@ describe('useToast composable', () => {
     })
   })
 
+  it('adds warning toast with warning type', () => {
+    const { warning, toasts } = useToast()
+    const id = warning('Litige détecté')
+
+    expect(toasts.value.length).toBe(1)
+    expect(toasts.value[0]).toEqual({
+      id,
+      message: 'Litige détecté',
+      type: 'warning',
+      duration: 6000,
+    })
+  })
+
   it('removes toast manually', () => {
     const { success, remove, toasts } = useToast()
     const id = success('Action réussie')

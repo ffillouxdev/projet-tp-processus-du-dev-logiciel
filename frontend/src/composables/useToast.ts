@@ -42,6 +42,10 @@ export function useToast() {
     return add(message, 'error', duration)
   }
 
+  function warning(message: string, duration = 6000): number {
+    return add(message, 'warning', duration)
+  }
+
   function clear() {
     toasts.value = []
   }
@@ -51,6 +55,7 @@ export function useToast() {
     add,
     success,
     error,
+    warning,
     remove,
     clear,
   }
