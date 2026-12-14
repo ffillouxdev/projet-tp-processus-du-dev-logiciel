@@ -8,18 +8,24 @@ import {
   useToast,
   useTournaments,
   type Tournament,
+  type TournamentDispute,
   type TournamentStatus,
   type UserMembership,
 } from '@/composables'
+
+interface ActiveDisputeItem extends TournamentDispute {
+  tournament_name: string
+}
 
 const SEARCH_DEBOUNCE_MS = 300
 
 const { isAuthenticated, user, logout, fetchMyMemberships } = useAuth()
 const { isDark, toggleTheme } = useTheme()
 const { success: toastSuccess } = useToast()
-const { fetchVisibleTournaments } = useTournaments()
+const { fetchVisibleTournaments, fetchTournamentDisputes } = useTournaments()
 const tournaments = ref<Tournament[]>([])
 const memberships = ref<UserMembership[]>([])
+const activeDisputes = ref<ActiveDisputeItem[]>([])
 const loadError = ref('')
 const search = ref('')
 const statusFilter = ref<TournamentStatus | null>(null)
@@ -59,6 +65,46 @@ const canCreateTournament = computed(() => {
   )
 })
 
+function isAdminOfTournament(tournament: Tournament): boolean {
+  if (!user.value) return false
+  if (user.value.is_superuser) return true
+  return memberships.value.some(
+    (m) =>
+      m.association_id === tournament.association_id &&
+      ['admin', 'organizer'].includes(m.role?.name?.toLowerCase() ?? ''),
+  )
+}
+
+async function loadActiveDisputes(): Promise<void> {
+  if (!isAuthenticated.value || !canCreateTournament.value) {
+    activeDisputes.value = []
+    return
+  }
+
+  try {
+    const ongoing = await fetchVisibleTournaments({ status: 'ongoing' })
+    const managedOngoing = ongoing.filter(isAdminOfTournament)
+    if (!managedOngoing.length) {
+      activeDisputes.value = []
+      return
+    }
+
+    const results = await Promise.all(
+      managedOngoing.map(async (tournament) => {
+        try {
+          const disputes = await fetchTournamentDisputes(tournament.id)
+          return disputes.map((d) => ({ ...d, tournament_name: tournament.name }))
+        } catch {
+          return []
+        }
+      }),
+    )
+    activeDisputes.value = results.flat()
+  } catch {
+    activeDisputes.value = []
+  }
+}
+
 if (isAuthenticated.value) {
   memberships.value = await fetchMyMemberships()
 }
@@ -73,7 +119,15 @@ watch(statusFilter, () => {
   clearTimeout(searchTimer)
   void loadTournaments()
 })
-watch(isAuthenticated, () => void loadTournaments())
+watch(isAuthenticated, async (loggedIn) => {
+  if (loggedIn) {
+    memberships.value = await fetchMyMemberships()
+  } else {
+    memberships.value = []
+    activeDisputes.value = []
+  }
+  await Promise.all([loadTournaments(), loadActiveDisputes()])
+})
 
 onBeforeUnmount(() => clearTimeout(searchTimer))
 
@@ -82,7 +136,7 @@ function resetFilters(): void {
   statusFilter.value = null
 }
 
-await loadTournaments()
+await Promise.all([loadTournaments(), loadActiveDisputes()])
 
 async function handleLogout(): Promise<void> {
   await logout()
@@ -117,6 +171,17 @@ async function handleLogout(): Promise<void> {
             {{ isDark ? '☀️' : '🌙' }}
           </button>
           <template v-if="isAuthenticated">
+            <a
+              v-if="activeDisputes.length > 0"
+              href="#admin-disputes"
+              class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200 dark:hover:bg-amber-900/60 sm:text-sm"
+            >
+              <span class="relative flex h-2 w-2" aria-hidden="true">
+                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-500 opacity-75" />
+                <span class="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
+              </span>
+              <span>{{ activeDisputes.length }} {{ activeDisputes.length === 1 ? 'litige' : 'litiges' }}</span>
+            </a>
             <RouterLink
               v-if="user?.is_superuser"
               to="/associations"
@@ -203,6 +268,70 @@ async function handleLogout(): Promise<void> {
           </template>
         </div>
       </div>
+
+      <!-- Admin Disputes Alert Center -->
+      <section
+        v-if="activeDisputes.length > 0"
+        id="admin-disputes"
+        role="alert"
+        aria-labelledby="admin-disputes-title"
+        class="mt-6 rounded-2xl border border-amber-300/90 bg-amber-50/95 p-5 shadow-sm backdrop-blur-sm dark:border-amber-700/60 dark:bg-amber-950/45"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-lg" aria-hidden="true">
+              ⚠️
+            </span>
+            <div>
+              <h2
+                id="admin-disputes-title"
+                class="text-base font-black text-amber-950 dark:text-amber-100"
+              >
+                {{
+                  activeDisputes.length === 1
+                    ? '1 litige en attente d’arbitrage'
+                    : `${activeDisputes.length} litiges en attente d’arbitrage`
+                }}
+              </h2>
+              <p class="text-xs text-amber-900/85 dark:text-amber-200/85">
+                Des joueurs ont déclaré des scores contradictoires sur vos tournois en cours.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <ul class="mt-4 space-y-2.5">
+          <li
+            v-for="dispute in activeDisputes"
+            :key="`${dispute.tournament_id}-${dispute.match_id}`"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-white/85 px-4 py-3 dark:border-amber-800/50 dark:bg-slate-900/75"
+          >
+            <div class="min-w-0">
+              <p class="text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                {{ dispute.tournament_name }} · {{ dispute.round_name }}
+              </p>
+              <p class="mt-0.5 text-sm font-bold text-slate-900 dark:text-slate-100">
+                {{ dispute.player1.name }} vs {{ dispute.player2.name }}
+              </p>
+              <p
+                v-if="dispute.player1_reported_score && dispute.player2_reported_score"
+                class="mt-0.5 text-xs text-slate-600 dark:text-slate-300"
+              >
+                Scores déclarés :
+                <strong>{{ dispute.player1_reported_score[0] }}-{{ dispute.player1_reported_score[1] }}</strong>
+                vs
+                <strong>{{ dispute.player2_reported_score[0] }}-{{ dispute.player2_reported_score[1] }}</strong>
+              </p>
+            </div>
+            <RouterLink
+              :to="`/tournaments/${dispute.tournament_id}`"
+              class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+            >
+              Arbitrer →
+            </RouterLink>
+          </li>
+        </ul>
+      </section>
 
       <!-- Tournaments Section -->
       <section class="mt-8" aria-labelledby="tournaments-title">

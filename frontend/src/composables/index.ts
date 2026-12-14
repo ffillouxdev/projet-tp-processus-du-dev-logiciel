@@ -36,6 +36,7 @@ export type {
   TournamentBracketPlayer,
   TournamentCreateInput,
   TournamentDetail,
+  TournamentDispute,
   TournamentExportFormat,
   TournamentFilters,
   TournamentParticipant,

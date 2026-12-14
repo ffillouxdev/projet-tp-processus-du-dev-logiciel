@@ -19,7 +19,7 @@ const route = useRoute('/associations/[id]/')
 const associationId = Number(route.params.id)
 const { fetchAssociation, fetchRoles, addMember, updateMemberRole, removeMember } =
   useAssociations()
-const { success: toastSuccess } = useToast()
+const { success: toastSuccess, error: toastError } = useToast()
 const [associationResponse, rolesResponse] = await Promise.all([
   fetchAssociation(associationId),
   fetchRoles(),
@@ -42,6 +42,7 @@ async function handleAddMember(userId: number, roleId: number): Promise<void> {
     toastSuccess('Membre ajouté à l’association.')
   } catch (error) {
     errorMessage.value = getAssociationErrorMessage(error, 'Impossible d’ajouter ce membre.')
+    toastError(errorMessage.value)
   } finally {
     isUpdatingMembers.value = false
   }
@@ -56,6 +57,7 @@ async function handleUpdateRole(member: AssociationMember, roleId: number): Prom
     toastSuccess('Rôle du membre mis à jour.')
   } catch (error) {
     errorMessage.value = getAssociationErrorMessage(error, 'Impossible de modifier ce rôle.')
+    toastError(errorMessage.value)
   } finally {
     isUpdatingMembers.value = false
   }
@@ -73,6 +75,7 @@ async function handleRemoveMember(member: AssociationMember): Promise<void> {
     toastSuccess('Membre retiré de l’association.')
   } catch (error) {
     errorMessage.value = getAssociationErrorMessage(error, 'Impossible de retirer ce membre.')
+    toastError(errorMessage.value)
   } finally {
     isUpdatingMembers.value = false
   }

@@ -13,7 +13,7 @@ const route = useRoute('/associations/[id]/edit')
 const router = useRouter()
 const associationId = Number(route.params.id)
 const { fetchAssociation, updateAssociation } = useAssociations()
-const { success: toastSuccess } = useToast()
+const { success: toastSuccess, error: toastError } = useToast()
 const association = ref<AssociationDetail | null>(null)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
@@ -33,6 +33,7 @@ async function handleSubmit(input: { name: string; description: string | null })
     await router.push(`/associations/${associationId}`)
   } catch (error) {
     errorMessage.value = getAssociationErrorMessage(error, 'Impossible de modifier l’association.')
+    toastError(errorMessage.value)
   } finally {
     isSubmitting.value = false
   }
