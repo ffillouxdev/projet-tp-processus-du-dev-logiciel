@@ -48,7 +48,11 @@ from app.schemas.tournament import (
     TournamentStatus,
     TournamentUpdate,
 )
-from app.services.bracket import generate_single_elimination_bracket
+from app.services.bracket import (
+    advance_completed_match,
+    generate_double_elimination_bracket,
+    generate_single_elimination_bracket,
+)
 from app.services.export import (
     build_tournament_export,
     export_filename,
@@ -89,6 +93,7 @@ def create_tournament(
         name=tournament_in.name,
         description=tournament_in.description,
         game=tournament_in.game,
+        format=tournament_in.format,
         status=tournament_in.status,
         max_participants=tournament_in.max_participants,
         start_date=tournament_in.start_date,
@@ -392,15 +397,24 @@ def _serialize_match_to_bracket_match(match: Match) -> BracketMatchResponse:
         else None
     )
 
+    bracket_type: Literal["winners", "losers", "grand_final"]
+    if match.bracket_type == "losers":
+        bracket_type = "losers"
+    elif match.bracket_type == "grand_final":
+        bracket_type = "grand_final"
+    else:
+        bracket_type = "winners"
     return BracketMatchResponse(
         id=match.id,
         round=match.round_name,
         round_number=match.round_number,
         match_order=match.match_order,
+        bracket_type=bracket_type,
         players=(p1_resp, p2_resp),
         winner_id=match.winner_id,
         status=match.status,
         next_match_id=match.next_match_id,
+        loser_next_match_id=match.loser_next_match_id,
         player1_reported_score=p1_reported,
         player2_reported_score=p2_reported,
     )
@@ -451,12 +465,19 @@ async def start_tournament(
         db.delete(existing_match)
     db.flush()
 
-    # Generate the single elimination bracket
-    matches = generate_single_elimination_bracket(
-        db=db,
-        tournament=tournament,
-        participant_users=participants,
-    )
+    # Generate the bracket according to the tournament format
+    if tournament.format == "double_elimination":
+        matches = generate_double_elimination_bracket(
+            db=db,
+            tournament=tournament,
+            participant_users=participants,
+        )
+    else:
+        matches = generate_single_elimination_bracket(
+            db=db,
+            tournament=tournament,
+            participant_users=participants,
+        )
 
     tournament.status = "ongoing"
     db.commit()
@@ -674,21 +695,9 @@ def _apply_match_result(
     match.score_player2 = s2
     match.winner_id = winner_id
     match.status = "completed"
+    db.flush()
 
-    has_advanced = False
-    if match.next_match_id is not None:
-        next_m = db.get(Match, match.next_match_id)
-        if next_m is not None:
-            if match.match_order % 2 == 0:
-                next_m.player1_id = winner_id
-            else:
-                next_m.player2_id = winner_id
-            has_advanced = True
-    else:
-        tournament.status = "finished"
-        tournament.winner_id = winner_id
-
-    return has_advanced
+    return advance_completed_match(db, tournament, match, winner_id)
 
 
 @router.patch(

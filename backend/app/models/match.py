@@ -26,6 +26,12 @@ class Match(Base):
     round_number: Mapped[int] = mapped_column(Integer, nullable=False)
     round_name: Mapped[str] = mapped_column(String(50), nullable=False)
     match_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    bracket_type: Mapped[str] = mapped_column(
+        String(20),
+        default="winners",
+        server_default="winners",
+        nullable=False,
+    )
 
     player1_id: Mapped[int | None] = mapped_column(
         Integer,
@@ -67,6 +73,14 @@ class Match(Base):
         nullable=True,
         index=True,
     )
+    next_match_slot: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    loser_next_match_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("matches.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    loser_next_match_slot: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

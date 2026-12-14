@@ -5,15 +5,17 @@ import {
   type SingleEliminationMatch,
   type SingleEliminationMatches,
 } from '@/components/brackets'
-import type { TournamentBracketMatch } from '@/composables'
+import type { TournamentBracketMatch, TournamentFormat } from '@/composables'
 
 const props = withDefaults(
   defineProps<{
     matches?: TournamentBracketMatch[]
+    format?: TournamentFormat
     isMatchInteractive?: (match: TournamentBracketMatch) => boolean
   }>(),
   {
     matches: () => [],
+    format: 'single_elimination',
     isMatchInteractive: () => false,
   },
 )
@@ -35,8 +37,8 @@ function handleSelectMatch(matchId: string | number) {
   }
 }
 
-const bracketMatches = computed<SingleEliminationMatches>(() =>
-  props.matches.map((match): SingleEliminationMatch => {
+function toSingleElimMatches(list: TournamentBracketMatch[]): SingleEliminationMatches {
+  return list.map((match): SingleEliminationMatch => {
     const [firstPlayer, secondPlayer] = match.players
 
     return {
@@ -56,13 +58,67 @@ const bracketMatches = computed<SingleEliminationMatches>(() =>
         },
       ],
     }
-  }),
+  })
+}
+
+const isDoubleElimination = computed(
+  () =>
+    props.format === 'double_elimination' ||
+    props.matches.some((m) => m.bracket_type === 'losers' || m.bracket_type === 'grand_final'),
+)
+
+const bracketMatches = computed<SingleEliminationMatches>(() => toSingleElimMatches(props.matches))
+
+const winnersMatches = computed<SingleEliminationMatches>(() =>
+  toSingleElimMatches(props.matches.filter((m) => !m.bracket_type || m.bracket_type === 'winners')),
+)
+
+const losersMatches = computed<SingleEliminationMatches>(() =>
+  toSingleElimMatches(props.matches.filter((m) => m.bracket_type === 'losers')),
+)
+
+const grandFinalMatches = computed<SingleEliminationMatches>(() =>
+  toSingleElimMatches(props.matches.filter((m) => m.bracket_type === 'grand_final')),
 )
 </script>
 
 <template>
+  <div v-if="isDoubleElimination && props.matches.length" class="space-y-6">
+    <div>
+      <h3 class="mb-2 text-xs font-bold uppercase tracking-wider text-primary">
+        🏆 Bracket des gagnants (Winners Bracket)
+      </h3>
+      <SingleEliminationBracket
+        :matches="winnersMatches"
+        :is-match-interactive="checkMatchInteractive"
+        @select-match="handleSelectMatch"
+      />
+    </div>
+
+    <div v-if="losersMatches.length">
+      <h3 class="mb-2 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+        🔄 Bracket des perdants (Loser Bracket)
+      </h3>
+      <SingleEliminationBracket
+        :matches="losersMatches"
+        :is-match-interactive="checkMatchInteractive"
+        @select-match="handleSelectMatch"
+      />
+    </div>
+
+    <div v-if="grandFinalMatches.length">
+      <h3 class="mb-2 text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">
+        👑 Grande Finale
+      </h3>
+      <SingleEliminationBracket
+        :matches="grandFinalMatches"
+        :is-match-interactive="checkMatchInteractive"
+        @select-match="handleSelectMatch"
+      />
+    </div>
+  </div>
   <SingleEliminationBracket
-    v-if="bracketMatches.length"
+    v-else-if="bracketMatches.length"
     :matches="bracketMatches"
     :is-match-interactive="checkMatchInteractive"
     title="Tableau des matchs"

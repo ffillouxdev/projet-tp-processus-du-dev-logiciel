@@ -4,6 +4,8 @@ import { useAuth } from './useAuth'
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 
 export type TournamentStatus = 'draft' | 'open' | 'ongoing' | 'finished'
+export type TournamentFormat = 'single_elimination' | 'double_elimination'
+export type BracketType = 'winners' | 'losers' | 'grand_final'
 
 export interface TournamentFilters {
   search?: string
@@ -56,6 +58,7 @@ export interface Tournament {
   name: string
   description: string | null
   game: string | null
+  format?: TournamentFormat
   status: TournamentStatus
   max_participants: number | null
   start_date: string | null
@@ -102,10 +105,12 @@ export interface TournamentBracketMatch {
   round: string
   round_number: number
   match_order: number
+  bracket_type?: BracketType
   players: [TournamentBracketPlayer, TournamentBracketPlayer]
   winner_id: number | null
   status: 'pending' | 'awaiting_confirmation' | 'disputed' | 'completed' | 'winner' | 'loser' | string
   next_match_id: number | null
+  loser_next_match_id?: number | null
   player1_reported_score?: [number, number] | null
   player2_reported_score?: [number, number] | null
 }
@@ -150,6 +155,7 @@ export interface TournamentCreateInput {
   name: string
   description?: string | null
   game?: string | null
+  format?: TournamentFormat
   status?: TournamentStatus
   max_participants?: number | null
   start_date?: string | null

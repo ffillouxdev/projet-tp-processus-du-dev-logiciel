@@ -31,6 +31,7 @@ export {
 } from './useTournaments'
 export type {
   AssociationSummary,
+  BracketType,
   Tournament,
   TournamentBracketMatch,
   TournamentBracketPlayer,
@@ -39,6 +40,7 @@ export type {
   TournamentDispute,
   TournamentExportFormat,
   TournamentFilters,
+  TournamentFormat,
   TournamentParticipant,
   TournamentStartResponse,
   TournamentStatus,

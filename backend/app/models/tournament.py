@@ -20,6 +20,12 @@ class Tournament(Base):
     name: Mapped[str] = mapped_column(String(150), index=True, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     game: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    format: Mapped[str] = mapped_column(
+        String(30),
+        default="single_elimination",
+        server_default="single_elimination",
+        nullable=False,
+    )
     status: Mapped[str] = mapped_column(
         String(20),
         default="draft",

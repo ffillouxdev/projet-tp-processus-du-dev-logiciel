@@ -17,10 +17,12 @@ class BracketMatchResponse(BaseModel):
     round: str
     round_number: int
     match_order: int
+    bracket_type: Literal["winners", "losers", "grand_final"] = "winners"
     players: tuple[BracketPlayerResponse, BracketPlayerResponse]
     winner_id: int | None = None
     status: str = "pending"
     next_match_id: int | None = None
+    loser_next_match_id: int | None = None
     player1_reported_score: tuple[int, int] | None = None
     player2_reported_score: tuple[int, int] | None = None
 
