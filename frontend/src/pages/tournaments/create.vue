@@ -6,6 +6,7 @@ import {
   useToast,
   useTournaments,
   type AssociationSummary,
+  type TournamentFormat,
 } from '@/composables'
 
 const router = useRouter()
@@ -15,6 +16,7 @@ const { createTournament, fetchAssociations } = useTournaments()
 const name = ref('')
 const description = ref('')
 const game = ref('')
+const format = ref<TournamentFormat>('single_elimination')
 const maxParticipants = ref<number | ''>('')
 const startDate = ref('')
 const endDate = ref('')
@@ -57,6 +59,7 @@ async function handleSubmit(): Promise<void> {
       name: name.value.trim(),
       description: description.value.trim() || null,
       game: game.value.trim() || null,
+      format: format.value,
       max_participants: maxParticipants.value ? Number(maxParticipants.value) : null,
       start_date: startDate.value ? new Date(startDate.value).toISOString() : null,
       end_date: endDate.value ? new Date(endDate.value).toISOString() : null,
@@ -129,6 +132,59 @@ async function handleSubmit(): Promise<void> {
               class="mt-1"
               placeholder="Ex: Échecs, Rocket League..."
             />
+          </div>
+
+          <div>
+            <span class="block text-sm font-semibold text-slate-800">
+              Format du tournoi
+            </span>
+            <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label
+                :class="[
+                  'flex cursor-pointer flex-col rounded-xl border p-3.5 transition-colors',
+                  format === 'single_elimination'
+                    ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                    : 'border-dialog-border bg-secondary/10 hover:bg-secondary/20',
+                ]"
+              >
+                <span class="flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <input
+                    v-model="format"
+                    type="radio"
+                    name="tournament-format"
+                    value="single_elimination"
+                    class="text-primary focus:ring-primary"
+                  />
+                  Élimination directe
+                </span>
+                <span class="mt-1 text-xs text-dialog-muted">
+                  Arbre classique : une défaite entraîne l'élimination.
+                </span>
+              </label>
+
+              <label
+                :class="[
+                  'flex cursor-pointer flex-col rounded-xl border p-3.5 transition-colors',
+                  format === 'double_elimination'
+                    ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                    : 'border-dialog-border bg-secondary/10 hover:bg-secondary/20',
+                ]"
+              >
+                <span class="flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <input
+                    v-model="format"
+                    type="radio"
+                    name="tournament-format"
+                    value="double_elimination"
+                    class="text-primary focus:ring-primary"
+                  />
+                  Double élimination (Loser Bracket)
+                </span>
+                <span class="mt-1 text-xs text-dialog-muted">
+                  Tableau gagnants + repêchage perdants + Grande Finale.
+                </span>
+              </label>
+            </div>
           </div>
 
           <div>

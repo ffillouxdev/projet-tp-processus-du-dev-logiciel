@@ -511,9 +511,17 @@ function formatDate(date: string | null): string | null {
             </p>
             <h1 class="mt-2 text-3xl font-black sm:text-4xl">{{ tournament.name }}</h1>
           </div>
-          <span :class="['rounded-full px-4 py-2 text-sm font-bold', statusContent[tournament.status].color]">
-            {{ statusContent[tournament.status].label }}
-          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              v-if="tournament.format === 'double_elimination'"
+              class="rounded-full border border-white/30 bg-white/15 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-xs"
+            >
+              🔄 Double élimination
+            </span>
+            <span :class="['rounded-full px-4 py-2 text-sm font-bold', statusContent[tournament.status].color]">
+              {{ statusContent[tournament.status].label }}
+            </span>
+          </div>
         </div>
         <p v-if="tournament.description" class="mt-5 max-w-2xl text-blue-50">
           {{ tournament.description }}
@@ -782,6 +790,7 @@ function formatDate(date: string | null): string | null {
           <h2 id="bracket-title" class="mb-5 text-2xl font-black text-slate-900">Bracket</h2>
           <TournamentBracket
             :matches="bracket"
+            :format="tournament.format"
             :is-match-interactive="canInteractWithMatch"
             @select-match="handleSelectMatch"
           />

@@ -7,4 +7,5 @@ export interface DoubleEliminationBracketData {
   initialMatches: SingleEliminationMatches
   losersMatches: SingleEliminationMatches
   losersFinal?: SingleEliminationMatch
+  grandFinal?: SingleEliminationMatch
 }

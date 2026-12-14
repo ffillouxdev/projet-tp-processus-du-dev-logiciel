@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.schemas.association import AssociationResponse, MemberUserSummary
 
 TournamentStatus = Literal["draft", "open", "ongoing", "finished"]
+TournamentFormat = Literal["single_elimination", "double_elimination"]
 PUBLIC_TOURNAMENT_STATUSES: frozenset[str] = frozenset({"open", "ongoing", "finished"})
 
 
@@ -20,6 +21,7 @@ class TournamentCreate(BaseModel):
     name: str = Field(..., min_length=2, max_length=150)
     description: str | None = Field(default=None, max_length=2000)
     game: str | None = Field(default=None, max_length=100)
+    format: TournamentFormat = Field(default="single_elimination")
     status: TournamentStatus = Field(default="draft")
     max_participants: int | None = Field(default=None, gt=0)
     start_date: datetime | None = Field(default=None)
@@ -48,6 +50,7 @@ class TournamentUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=150)
     description: str | None = Field(default=None, max_length=2000)
     game: str | None = Field(default=None, max_length=100)
+    format: TournamentFormat | None = Field(default=None)
     status: TournamentStatus | None = Field(default=None)
     max_participants: int | None = Field(default=None, gt=0)
     start_date: datetime | None = Field(default=None)
@@ -85,6 +88,7 @@ class TournamentResponse(BaseModel):
     name: str
     description: str | None
     game: str | None = None
+    format: str = "single_elimination"
     status: str
     max_participants: int | None
     start_date: datetime | None

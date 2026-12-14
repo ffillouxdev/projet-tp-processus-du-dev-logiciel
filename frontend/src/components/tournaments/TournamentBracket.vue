@@ -1,19 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
+  DoubleEliminationBracket,
   SingleEliminationBracket,
+  type DoubleEliminationBracketData,
   type SingleEliminationMatch,
   type SingleEliminationMatches,
 } from '@/components/brackets'
-import type { TournamentBracketMatch } from '@/composables'
+import type { TournamentBracketMatch, TournamentFormat } from '@/composables'
 
 const props = withDefaults(
   defineProps<{
     matches?: TournamentBracketMatch[]
+    format?: TournamentFormat
     isMatchInteractive?: (match: TournamentBracketMatch) => boolean
   }>(),
   {
     matches: () => [],
+    format: 'single_elimination',
     isMatchInteractive: () => false,
   },
 )
@@ -35,8 +39,8 @@ function handleSelectMatch(matchId: string | number) {
   }
 }
 
-const bracketMatches = computed<SingleEliminationMatches>(() =>
-  props.matches.map((match): SingleEliminationMatch => {
+function toSingleElimMatches(list: TournamentBracketMatch[]): SingleEliminationMatches {
+  return list.map((match): SingleEliminationMatch => {
     const [firstPlayer, secondPlayer] = match.players
 
     return {
@@ -56,13 +60,44 @@ const bracketMatches = computed<SingleEliminationMatches>(() =>
         },
       ],
     }
-  }),
+  })
+}
+
+const isDoubleElimination = computed(
+  () =>
+    props.format === 'double_elimination' ||
+    props.matches.some((m) => m.bracket_type === 'losers' || m.bracket_type === 'grand_final'),
 )
+
+const bracketMatches = computed<SingleEliminationMatches>(() => toSingleElimMatches(props.matches))
+
+const doubleEliminationData = computed<DoubleEliminationBracketData>(() => {
+  const winners = toSingleElimMatches(
+    props.matches.filter((m) => !m.bracket_type || m.bracket_type === 'winners'),
+  )
+  const losers = toSingleElimMatches(props.matches.filter((m) => m.bracket_type === 'losers'))
+  const grandFinalList = toSingleElimMatches(
+    props.matches.filter((m) => m.bracket_type === 'grand_final'),
+  )
+
+  return {
+    initialMatches: winners,
+    losersMatches: losers,
+    grandFinal: grandFinalList[0],
+  }
+})
 </script>
 
 <template>
+  <DoubleEliminationBracket
+    v-if="isDoubleElimination && props.matches.length"
+    :bracket="doubleEliminationData"
+    :is-match-interactive="checkMatchInteractive"
+    title="Tableau des matchs (Double élimination)"
+    @select-match="handleSelectMatch"
+  />
   <SingleEliminationBracket
-    v-if="bracketMatches.length"
+    v-else-if="bracketMatches.length"
     :matches="bracketMatches"
     :is-match-interactive="checkMatchInteractive"
     title="Tableau des matchs"
