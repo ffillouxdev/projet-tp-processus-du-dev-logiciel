@@ -9,7 +9,7 @@ endif
 
 UV := $(shell command -v uv 2>/dev/null || echo ./.bin/uv)
 
-.PHONY: db-up db-down db-init db-reset db-seed
+.PHONY: db-up db-down db-init db-reset db-seed db-showcase
 
 db-up: ## Start PostgreSQL and wait until it is healthy
 	$(COMPOSE_UP)
@@ -25,3 +25,6 @@ db-reset: db-up ## Drop every table and re-apply all migrations (data loss)
 
 db-seed: db-init ## Load the demo dataset (idempotent, demo environment only)
 	$(UV) run python -m app.seed
+
+db-showcase: db-init ## Load the full showcase dataset covering all features (idempotent, demo only)
+	$(UV) run python -m app.seed_showcase

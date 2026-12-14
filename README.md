@@ -27,6 +27,7 @@ cd backend
 uv run alembic upgrade head               # créer / mettre à jour le schéma (= make db-init)
 uv run python -m app.db reset             # réinitialiser la base (= make db-reset, perte des données)
 uv run python -m app.seed                 # charger les données de démo (= make db-seed, idempotent)
+uv run python -m app.seed_showcase        # charger le jeu complet de démonstration (= make db-showcase, idempotent)
 docker compose down                       # arrêter (ajouter -v pour supprimer le volume)
 ```
 
